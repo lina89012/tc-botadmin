@@ -17,7 +17,7 @@ alembic==1.13.1
 # --- Auth / security ---
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
-bcrypt==3.2.2
+bcrypt==5.0.0
 
 # --- ML ---
 scikit-learn>=1.4.0
