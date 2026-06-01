@@ -1,5 +1,5 @@
 # --- VK bot ---
-vk-api==11.9.9
+vk-api==11.10.0
 apscheduler==3.10.4
 requests==2.31.0
 vkbottle==4.4.4   
