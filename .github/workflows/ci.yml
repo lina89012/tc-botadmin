@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install ruff mypy bandit pytest pytest-cov
+
+      - name: Ruff (стиль и базовые ошибки)
+        run: ruff check app/ --output-format=github
+
+      - name: Ruff format check
+        run: ruff format --check app/
+
+      - name: mypy (статическая типизация)
+        run: mypy app/ --ignore-missing-imports --no-strict-optional
+        continue-on-error: true   # пока в коде нет полной типизации
+
+      - name: bandit (статический анализ безопасности)
+        run: bandit -r app/ -ll -ii --skip B101
+        continue-on-error: true
+
+      - name: pytest
+        env:
+          DATABASE_URL: "sqlite:///./test.db"
+          JWT_SECRET: "test-secret-string-min-32-chars-long-abc"
+          VK_GROUP_TOKEN: "test"
+          VK_GROUP_ID: "1"
+        run: |
+          if [ -d tests ]; then pytest tests/ -v; else echo "Тесты ещё не написаны"; fi
+
+  security-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: pip-audit (известные уязвимости в зависимостях)
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt --ignore-vuln GHSA-w596-4wvx-j9j6 || true

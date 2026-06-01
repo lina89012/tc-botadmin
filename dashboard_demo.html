@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Веб-панель администратора УК ТЦ — Демо</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; font-size: 14px; background: #f0e8df; color: #2c2c2c; height: 100vh; display: flex; flex-direction: column; }
+    header { background: #fff; border-bottom: 1px solid #d4c8bc; padding: 0 24px; height: 44px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    header .title { font-size: 15px; font-weight: bold; color: #333; }
+    header .logout { font-size: 13px; color: #666; cursor: pointer; text-decoration: none; }
+    header .logout:hover { color: #c0392b; }
+    header .demo-badge { font-size: 11px; background: #f5cba7; color: #784212; padding: 2px 8px; border-radius: 10px; font-weight: bold; margin-left: 10px; }
+    .layout { display: flex; flex: 1; overflow: hidden; }
+    nav { width: 160px; background: #e8ddd4; border-right: 1px solid #d4c8bc; flex-shrink: 0; padding-top: 8px; }
+    nav a { display: block; padding: 10px 20px; color: #333; text-decoration: none; font-size: 14px; cursor: pointer; border-left: 3px solid transparent; transition: background 0.15s; }
+    nav a:hover { background: #ddd4c8; }
+    nav a.active { background: #fff; border-left-color: #8b6f5e; font-weight: bold; color: #1a1a1a; }
+    main { flex: 1; padding: 28px 32px; overflow-y: auto; background: #f0e8df; }
+    .page { display: none; }
+    .page.active { display: block; }
+    h2 { font-size: 20px; font-weight: bold; margin-bottom: 20px; color: #1a1a1a; }
+    .stats { display: flex; gap: 16px; margin-bottom: 32px; flex-wrap: wrap; }
+    .stat-card { background: #fff; border: 1px solid #d4c8bc; border-radius: 4px; padding: 16px 20px; min-width: 140px; flex: 1; text-align: center; }
+    .stat-card .label { font-size: 12px; color: #777; margin-bottom: 8px; line-height: 1.3; }
+    .stat-card .value { font-size: 26px; font-weight: bold; color: #2c2c2c; }
+    .stat-card.warn .value { color: #c0392b; }
+    .stat-card.ok   .value { color: #27ae60; }
+    .section-title { font-size: 15px; font-weight: bold; margin-bottom: 12px; color: #1a1a1a; }
+    .table-wrap { background: #fff; border: 1px solid #d4c8bc; border-radius: 4px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead tr { background: #f7f2ee; }
+    th { padding: 10px 14px; text-align: left; font-weight: bold; color: #555; border-bottom: 1px solid #d4c8bc; white-space: nowrap; }
+    td { padding: 9px 14px; border-bottom: 1px solid #ede7e0; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #faf6f2; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; white-space: nowrap; }
+    .badge-new           { background: #d6eaf8; color: #1a5276; }
+    .badge-auto_accepted { background: #d5f5e3; color: #1e8449; }
+    .badge-awaiting      { background: #fef9e7; color: #9a7d0a; }
+    .badge-accepted      { background: #d5f5e3; color: #1e8449; }
+    .badge-in_progress   { background: #d6eaf8; color: #1f618d; }
+    .badge-done          { background: #eaecee; color: #555; }
+    .badge-rejected      { background: #fadbd8; color: #922b21; }
+    .badge-cancelled     { background: #f2f3f4; color: #888; }
+    .filters { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .filters select, .filters input { padding: 6px 10px; border: 1px solid #c8bdb5; border-radius: 3px; font-size: 13px; background: #fff; color: #333; }
+    .btn { padding: 6px 16px; border: none; border-radius: 3px; font-size: 13px; cursor: pointer; background: #8b6f5e; color: #fff; }
+    .btn:hover { background: #7a6050; }
+    .btn-outline { background: transparent; border: 1px solid #8b6f5e; color: #8b6f5e; }
+    .btn-outline:hover { background: #f5ede8; }
+    .btn-sm { padding: 3px 10px; font-size: 12px; }
+    .export-bar { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .btn-excel { background: #1E7A3E; color: #fff; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-excel:hover { background: #165c2e; }
+    .empty-state { text-align: center; color: #aaa; padding: 32px; font-size: 13px; }
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .page-header h2 { margin-bottom: 0; }
+    .stub { background:#fff; border:1px solid #d4c8bc; border-radius:4px; padding:40px; text-align:center; color:#999; }
+    .stub strong { display:block; font-size:15px; color:#666; margin-bottom:6px; }
+    .settings-box { background: #fff; border: 1px solid #d4c8bc; border-radius: 4px; padding: 24px; max-width: 480px; }
+    .settings-box .row { margin-bottom: 20px; }
+    .settings-box .row:last-child { margin-bottom: 0; }
+    .settings-box .row-title { font-weight: bold; margin-bottom: 8px; }
+    .settings-box .row-sub { font-size: 13px; color: #777; }
+    .mode-row { display: flex; gap: 10px; align-items: center; }
+    .mode-info { font-size: 13px; color: #555; }
+    .btn-del { background: transparent; border: none; color: #c0392b; font-size: 15px; cursor: pointer; padding: 2px 6px; border-radius: 3px; line-height: 1; }
+    .btn-del:hover { background: #fadbd8; }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="title">Панель администратора УК ТЦ</span>
+  
+  <a class="logout" href="#" onclick="return false;">[ выйти ]</a>
+</header>
+
+<div class="layout">
+  <nav>
+    <a href="#" class="active" data-page="dashboard">Главная</a>
+    <a href="#" data-page="requests">Заявки</a>
+    <a href="#" data-page="contracts">Договоры</a>
+    <a href="#" data-page="messages">Сообщения</a>
+    <a href="#" data-page="settings">Настройки</a>
+  </nav>
+
+  <main>
+
+    <!-- ГЛАВНАЯ -->
+    <div class="page active" id="page-dashboard">
+      <h2>Сводка за сегодня</h2>
+      <div class="stats">
+        <div class="stat-card warn">
+          <div class="label">Активных заявок</div>
+          <div class="value">8</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Новых за сутки</div>
+          <div class="value">5</div>
+        </div>
+        <div class="stat-card ok">
+          <div class="label">Выполнено (месяц)</div>
+          <div class="value">31</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Договоров аренды</div>
+          <div class="value">14</div>
+        </div>
+      </div>
+
+      <div class="section-title">Сообщения от арендаторов</div>
+      <div class="table-wrap" style="margin-bottom:24px;">
+        <table>
+          <thead>
+            <tr><th>№</th><th>Дата</th><th>Арендатор</th><th>Сообщение</th><th>Статус</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td>26.05.2026 10:02</td><td>ООО «Стиль Групп»</td><td>Когда будет готов акт выполненных работ по заявке №4?</td><td><span class="badge badge-new">Новое</span></td><td><button class="btn btn-sm">Обработано</button></td></tr>
+            <tr><td>2</td><td>25.05.2026 09:14</td><td>ИП Белов Д.С.</td><td>а можно ввезти в течении дня товар, там всего лишь пакетик?</td><td><span class="badge badge-done">Обработано</span></td><td><button class="btn btn-sm btn-outline">—</button></td></tr>
+            <tr><td>3</td><td>24.05.2026 15:33</td><td>ООО «Орион Трейд»</td><td>Как сделать заявку на проведение огневых работ в ТТ?</td><td><span class="badge badge-done">Обработано</span></td><td><button class="btn btn-sm btn-outline">—</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+            <div class="section-title">Последние заявки</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>№</th><th>Создана</th><th>Арендатор</th><th>Тип</th><th>Ответственный</th><th>Статус</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td>26.05.2026 09:14</td><td>А-005/2025</td><td>ВВ: Ввоз</td><td>Сидоров К.Н.</td><td><span class="badge badge-new">Новая</span></td></tr>
+            <tr><td>2</td><td>26.05.2026 08:47</td><td>А-003/2025</td><td>ТР: Тех. работы</td><td>Иванов С.П. (вентиляция)</td><td><span class="badge badge-in_progress">В работе</span></td></tr>
+            <tr><td>3</td><td>25.05.2026 22:31</td><td>А-008/2025</td><td>ВВ: Ввоз</td><td>Новикова О.И.</td><td><span class="badge badge-accepted">Принята</span></td></tr>
+            <tr><td>4</td><td>25.05.2026 18:05</td><td>А-002/2024</td><td>ТР: Тех. работы</td><td>Петров А.В. (сантехник)</td><td><span class="badge badge-done">Выполнена</span></td></tr>
+            <tr><td>5</td><td>25.05.2026 14:22</td><td>А-011/2025</td><td>Пропуск</td><td>Громов А.В.</td><td><span class="badge badge-accepted">Принята</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ЗАЯВКИ -->
+    <div class="page" id="page-requests">
+      <h2>Заявки</h2>
+
+      <div class="export-bar">
+        <span style="font-size:13px;color:#555;font-weight:bold;">Выгрузить отчёт:</span>
+        <a href="Отчёт_Технические_заявки.xlsx" download class="btn btn-excel">📊 Технические заявки (.xlsx)</a>
+        <a href="Отчёт_Ввоз_Вывоз.xlsx" download class="btn btn-excel">📊 Ввоз / Вывоз (.xlsx)</a>
+      </div>
+
+      <div class="filters">
+        <select id="req-filter-type" onchange="filterReq()">
+          <option value="">Все типы</option>
+          <option value="ТР">ТР — Технические работы</option>
+          <option value="ВВ">ВВ — Ввоз/вывоз</option>
+          <option value="Пропуск">Пропуск</option>
+        </select>
+        <select id="req-filter-status" onchange="filterReq()">
+          <option value="">Все статусы</option>
+          <option value="Новая">Новая</option>
+          <option value="В работе">В работе</option>
+          <option value="Принята">Принята</option>
+          <option value="Выполнена">Выполнена</option>
+          <option value="Отклонена">Отклонена</option>
+        </select>
+        <button class="btn btn-outline" onclick="resetReqFilter()">Сброс</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>№</th><th>Создана</th><th>Арендатор</th><th>Тип</th><th>Описание</th><th>Исполнитель</th><th>Статус</th><th>Дата/время</th><th></th></tr>
+          </thead>
+          <tbody id="req-tbody">
+            <tr data-type="ВВ"  data-status="Новая">    <td>1</td> <td>26.05.2026 09:14</td><td>ИП Сидоров</td>  <td>ВВ: Ввоз</td>      <td>Газель А452МН77, 2 паллета с одеждой</td>            <td>Сидоров К.Н.</td>     <td><span class="badge badge-new">Новая</span></td>          <td>26.05.2026 22:00–23:30</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ТР"  data-status="В работе"> <td>2</td> <td>26.05.2026 08:47</td><td>ООО «Стиль»</td> <td>ТР: Тех. работы</td><td>Не работает кондиционер в торговом зале, секция B</td>  <td>Иванов (вентиляция)</td><td><span class="badge badge-in_progress">В работе</span></td> <td>26.05.2026 11:00</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ВВ"  data-status="Принята">  <td>3</td> <td>25.05.2026 22:31</td><td>ООО «Мода»</td>  <td>ВВ: Ввоз</td>      <td>ГАЗ-3302 О134КА77, сезонная коллекция 5 коробок</td>  <td>Новикова О.И.</td>    <td><span class="badge badge-accepted">Принята</span></td>   <td>26.05.2026 23:00–01:00</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ТР"  data-status="Выполнена"><td>4</td> <td>25.05.2026 18:05</td><td>ООО «Орион»</td> <td>ТР: Тех. работы</td><td>Протечка трубы холодного водоснабжения в подсобном помещении</td><td>Петров (сантехник)</td><td><span class="badge badge-done">Выполнена</span></td>   <td>25.05.2026 19:00</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="Пропуск" data-status="Принята"><td>5</td><td>25.05.2026 14:22</td><td>ИП Громов</td><td>Пропуск</td>        <td>Соколова Ирина Петровна</td>                          <td>Громов А.В.</td>      <td><span class="badge badge-accepted">Принята</span></td>   <td>—</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ТР"  data-status="Новая">    <td>6</td> <td>25.05.2026 11:48</td><td>ООО «Свет»</td>  <td>ТР: Тех. работы</td><td>Не горит часть освещения над витриной, нужна замена ламп</td><td>Орлов Д.К. (электрик)</td>                <td><span class="badge badge-new">Новая</span></td>          <td>—</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ВВ"  data-status="В работе"> <td>7</td> <td>25.05.2026 07:30</td><td>ИП Кузнецов</td> <td>ВВ: Ввоз</td>      <td>Hyundai Porter Т089НК197, торговое оборудование 3 ед.</td><td>Кузнецов Р.О.</td>   <td><span class="badge badge-in_progress">В работе</span></td><td>25.05.2026 22:30–00:00</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ТР"  data-status="Выполнена"><td>8</td> <td>24.05.2026 16:20</td><td>ООО «Премиум»</td><td>ТР: Тех. работы</td><td>Сломан замок на двери служебного входа (этаж 2)</td>    <td>Фёдоров (слесарь)</td><td><span class="badge badge-done">Выполнена</span></td>   <td>24.05.2026 17:30</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ВВ"  data-status="Выполнена"><td>9</td> <td>24.05.2026 10:05</td><td>ИП Белов</td>   <td>ВВ: Вывоз</td>     <td>ГАЗель Next А891ОР77, строительный мусор после ремонта</td><td>Белов Д.С.</td>      <td><span class="badge badge-done">Выполнена</span></td>    <td>24.05.2026 23:00–23:45</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ТР"  data-status="Новая">    <td>10</td><td>24.05.2026 09:18</td><td>ООО «Кофе+»</td> <td>ТР: Тех. работы</td><td>Неисправна вытяжная вентиляция на кухне, сильный шум</td><td>Иванов С.П. (вентиляция)</td>                <td><span class="badge badge-new">Новая</span></td>          <td>25.05.2026 09:00</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ВВ"  data-status="Отклонена"><td>11</td><td>23.05.2026 21:44</td><td>ООО «Стиль»</td> <td>ВВ: Ввоз</td>      <td>Попытка ввоза в рабочее время без согласования</td>   <td>Сорокин П.В.</td>    <td><span class="badge badge-rejected">Отклонена</span></td><td>24.05.2026 13:00</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="Пропуск" data-status="Принята"><td>12</td><td>23.05.2026 14:10</td><td>ООО «Мода»</td><td>Пропуск</td>        <td>Романов Андрей Юрьевич</td>                          <td>Новикова О.И.</td>   <td><span class="badge badge-accepted">Принята</span></td>   <td>—</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ТР"  data-status="Выполнена"><td>13</td><td>22.05.2026 12:30</td><td>ИП Сидоров</td>  <td>ТР: Тех. работы</td><td>Перегорел автомат в щитке, нет электричества в секции A</td><td>Иванов (электрик)</td><td><span class="badge badge-done">Выполнена</span></td>  <td>22.05.2026 14:00</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ВВ"  data-status="Выполнена"><td>14</td><td>22.05.2026 06:55</td><td>Ашан</td>        <td>ВВ: Ввоз/вывоз</td><td>Фура Volvo FH А001АА777, плановая поставка продуктов</td><td>Миронов В.Г.</td>    <td><span class="badge badge-done">Выполнена</span></td>    <td>22.05.2026 07:00–10:00</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+            <tr data-type="ТР"  data-status="Принята">  <td>15</td><td>21.05.2026 17:40</td><td>ООО «Орион»</td> <td>ТР: Наряд-допуск</td><td>Монтаж новой витрины, сварочные работы (10:00–16:00)</td><td>Козлов (бригада)</td> <td><span class="badge badge-accepted">Принята</span></td>  <td>28.05.2026 10:00–16:00</td><td><button class="btn-del" onclick="delRow(this)" title="Удалить">&#x2715;</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ДОГОВОРЫ -->
+    <div class="page" id="page-contracts">
+      <div class="page-header">
+        <h2>Договоры аренды</h2>
+        <button class="btn">+ Добавить договор</button>
+      </div>
+
+      <div class="filters">
+        <input type="text" placeholder="Поиск по номеру или арендатору..." style="min-width:240px;" />
+        <select>
+          <option value="">Все категории</option>
+          <option>Якорный</option>
+          <option>Рядовой</option>
+          <option>Островной</option>
+          <option>Общепит</option>
+        </select>
+        <button class="btn">Найти</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Договор</th><th>Арендатор</th><th>Торговая точка</th><th>Категория</th><th>Площадь</th><th>Тех.обслуж.</th><th>Ввоз в любое время</th><th>Статус</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr><td>А-001/2024</td><td>ООО «Ашан Ретейл»</td><td>1–2 этаж, 4500 м²</td><td>Якорный</td><td>4500</td><td>✓</td><td>✓</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-002/2024</td><td>ООО «Орион Трейд»</td><td>1 этаж, ТТ №12</td><td>Рядовой</td><td>85</td><td>✓</td><td>—</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-003/2025</td><td>ООО «Стиль Групп»</td><td>2 этаж, ТТ №34</td><td>Рядовой</td><td>120</td><td>—</td><td>—</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-004/2024</td><td>ООО «Премиум Обувь»</td><td>1 этаж, ТТ №7</td><td>Рядовой</td><td>95</td><td>✓</td><td>—</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-005/2025</td><td>ИП Сидоров К.Н.</td><td>2 этаж, остров №18</td><td>Островной</td><td>18</td><td>—</td><td>—</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-006/2024</td><td>ООО «Свет и Стиль»</td><td>3 этаж, ТТ №2</td><td>Рядовой</td><td>65</td><td>✓</td><td>—</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-007/2024</td><td>ООО «Кофе Плюс»</td><td>3 этаж, фудкорт</td><td>Общепит</td><td>40</td><td>✓</td><td>✓</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-008/2025</td><td>ООО «Модный Дом»</td><td>2 этаж, ТТ №21</td><td>Рядовой</td><td>140</td><td>—</td><td>—</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-009/2025</td><td>ИП Кузнецов Р.О.</td><td>1 этаж, остров №5</td><td>Островной</td><td>12</td><td>—</td><td>—</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-010/2024</td><td>ООО «Детский Мир»</td><td>1 этаж, ТТ №3</td><td>Мини-якорный</td><td>650</td><td>✓</td><td>—</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-011/2025</td><td>ИП Громов А.В.</td><td>3 этаж, ТТ №9</td><td>Рядовой</td><td>55</td><td>—</td><td>—</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-012/2025</td><td>ИП Белов Д.С.</td><td>2 этаж, остров №24</td><td>Островной</td><td>9</td><td>—</td><td>—</td><td><span class="badge badge-accepted">Активен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-013/2023</td><td>ООО «Элегант»</td><td>—</td><td>Рядовой</td><td>70</td><td>—</td><td>—</td><td><span class="badge badge-cancelled">Неактивен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+            <tr><td>А-014/2023</td><td>ООО «Спорт Лайн»</td><td>—</td><td>Рядовой</td><td>200</td><td>✓</td><td>—</td><td><span class="badge badge-cancelled">Неактивен</span></td><td><button class="btn btn-outline btn-sm">Изменить</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    </div>
+    </div>
+    </div>
+
+        <!-- СООБЩЕНИЯ -->
+    <div class="page" id="page-messages">
+      <h2>Сообщения от арендаторов</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>№</th><th>Дата</th><th>Арендатор</th><th>Сообщение</th><th>Статус</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td>26.05.2026 10:02</td><td>ООО «Стиль Групп»</td><td>Когда будет готов акт выполненных работ по заявке №4?</td><td><span class="badge badge-new">Новое</span></td><td><button class="btn btn-sm">Обработано</button></td></tr>
+            <tr><td>2</td><td>25.05.2026 09:14</td><td>ИП Белов Д.С.</td><td>а можно ввезти в течении дня товар, там всего лишь пакетик?</td><td><span class="badge badge-done">Обработано</span></td><td><button class="btn btn-sm btn-outline">—</button></td></tr>
+            <tr><td>3</td><td>24.05.2026 15:33</td><td>ООО «Орион Трейд»</td><td>Как сделать заявку на проведение огневых работ в ТТ?</td><td><span class="badge badge-done">Обработано</span></td><td><button class="btn btn-sm btn-outline">—</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- НАСТРОЙКИ -->
+    <div class="page" id="page-settings">
+      <h2>Настройки системы</h2>
+      <div class="settings-box">
+        <div class="row">
+          <div class="row-title">Режим работы бота</div>
+          <div class="row-sub" style="margin-bottom:10px;">Управляет приёмом заявок от арендаторов</div>
+          <div class="mode-row">
+            <button class="btn" onclick="setMode('normal')" id="btn-normal">Нормальный</button>
+            <button class="btn btn-outline" onclick="setMode('paused')" id="btn-paused">Пауза</button>
+            <span class="mode-info" id="mode-label">Текущий режим: <b>Нормальный</b></span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-title">Уведомления</div>
+          <div class="row-sub">Диспетчер получает уведомления о новых заявках в VK</div>
+          <div style="margin-top:8px;font-size:13px;color:#27ae60;font-weight:bold;">✓ Уведомления включены</div>
+        </div>
+        <div class="row">
+          <div class="row-title">Версия системы</div>
+          <div class="row-sub">rental_chatbot v0.3.0 &nbsp;|&nbsp; БД: SQLite &nbsp;|&nbsp; ML-классификатор: активен</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// Навигация
+document.querySelectorAll('nav a').forEach(function(link) {
+  link.addEventListener('click', function(e) {
+    e.preventDefault();
+    var page = link.dataset.page;
+    document.querySelectorAll('nav a').forEach(function(a) { a.classList.remove('active'); });
+    document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+    link.classList.add('active');
+    document.getElementById('page-' + page).classList.add('active');
+  });
+});
+
+// Фильтр заявок
+function filterReq() {
+  var type   = document.getElementById('req-filter-type').value;
+  var status = document.getElementById('req-filter-status').value;
+  document.querySelectorAll('#req-tbody tr').forEach(function(tr) {
+    var tType   = tr.dataset.type   || '';
+    var tStatus = tr.dataset.status || '';
+    var ok = (!type   || tType === type) &&
+             (!status || tStatus === status);
+    tr.style.display = ok ? '' : 'none';
+  });
+}
+function resetReqFilter() {
+  document.getElementById('req-filter-type').value = '';
+  document.getElementById('req-filter-status').value = '';
+  document.querySelectorAll('#req-tbody tr').forEach(function(tr) { tr.style.display = ''; });
+}
+
+// Режим бота
+function setMode(mode) {
+  document.getElementById('mode-label').innerHTML =
+    'Текущий режим: <b>' + (mode === 'paused' ? 'На паузе' : 'Нормальный') + '</b>';
+}
+
+function delRow(btn) {
+  if (!confirm('Удалить эту заявку из списка?')) return;
+  btn.closest('tr').remove();
+}
+</script>
+</body>
+</html>

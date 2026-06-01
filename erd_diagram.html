@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>ERD — rental_bot</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; overflow: hidden; }
+  #viewport { width: 100vw; height: 100vh; overflow: hidden; position: relative; }
+  #canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+  #svg-layer { position: absolute; top: 0; left: 0; width: 3000px; height: 2200px; pointer-events: none; }
+  .table-card {
+    position: absolute;
+    background: #fff;
+    border: 1.5px solid #d0d5dd;
+    border-radius: 8px;
+    width: 210px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.09);
+    cursor: grab;
+    user-select: none;
+    z-index: 10;
+  }
+  .table-card:active { cursor: grabbing; box-shadow: 0 6px 20px rgba(0,0,0,0.16); z-index: 100; }
+  .table-header {
+    padding: 7px 11px;
+    border-radius: 6px 6px 0 0;
+    font-weight: 700;
+    font-size: 11.5px;
+    color: #fff;
+    letter-spacing: 0.2px;
+  }
+  .table-body { padding: 3px 0 5px; }
+  .table-row {
+    display: flex;
+    align-items: center;
+    padding: 1px 8px;
+    font-size: 10.5px;
+    gap: 5px;
+    line-height: 1.7;
+    color: #222;
+  }
+  .table-row.pk { font-weight: 700; color: #c05700; }
+  .table-row.fk { color: #1a6fa8; }
+  .col-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .col-type { color: #999; font-size: 9.5px; white-space: nowrap; }
+  .badge { font-size: 8.5px; padding: 1px 4px; border-radius: 3px; font-weight: 700; flex-shrink: 0; }
+  .badge-pk { background: #fef0e0; color: #c05700; }
+  .badge-fk { background: #e0eefc; color: #1a6fa8; }
+  .spacer { width: 22px; flex-shrink: 0; }
+  .controls {
+    position: fixed; bottom: 16px; right: 16px; z-index: 9999;
+    display: flex; gap: 6px; flex-direction: column; align-items: flex-end;
+  }
+  .ctrl-row { display: flex; gap: 6px; }
+  .btn {
+    background: #fff; border: 1.5px solid #ccc;
+    border-radius: 7px; padding: 6px 14px; font-size: 13px;
+    cursor: pointer; color: #333; font-family: inherit;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+  }
+  .btn:hover { background: #f4f5f7; }
+  .legend {
+    position: fixed; top: 12px; left: 12px; z-index: 9999;
+    background: #fff; border: 1.5px solid #d0d5dd;
+    border-radius: 8px; padding: 10px 14px; font-size: 11px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  .legend-title { font-weight: 700; margin-bottom: 6px; font-size: 12px; color: #333; }
+  .legend-item { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; color: #444; }
+  .legend-dot { width: 11px; height: 11px; border-radius: 3px; flex-shrink:0; }
+  .info { position: fixed; bottom: 16px; left: 12px; font-size: 11px; color: #888; background:#fff;
+    border:1px solid #e0e0e0; border-radius:6px; padding:5px 10px; }
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="canvas">
+    <svg id="svg-layer"></svg>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="legend-title">rental_bot — ERD</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#3b5bdb"></div> Пользователи / Договоры</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#0ca678"></div> Заявки</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#e67700"></div> Справочники / Настройки</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ae3ec9"></div> Служебные</div>
+</div>
+
+<div class="controls">
+  <div class="ctrl-row">
+    <button class="btn" onclick="zoomOut()">−</button>
+    <button class="btn" onclick="resetView()">↺ Сброс</button>
+    <button class="btn" onclick="zoomIn()">＋</button>
+  </div>
+  <div style="font-size:11px;color:#888;text-align:center">Колесо мыши = масштаб<br>Перетаскивайте таблицы</div>
+</div>
+<div class="info">PK — первичный ключ &nbsp;|&nbsp; FK — внешний ключ</div>
+
+<script>
+const TABLES = [
+  { id:'admins', label:'admins', color:'#3b5bdb', x:640, y:30,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'login',type:'varchar(64)'},
+      {name:'password_hash',type:'varchar(255)'},
+      {name:'name',type:'varchar(128)'},
+      {name:'role',type:'varchar(32)'},
+      {name:'is_active',type:'boolean'},
+      {name:'created_at',type:'timestamp'},
+    ]
+  },
+  { id:'rental_contracts', label:'rental_contracts', color:'#3b5bdb', x:900, y:30,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'number',type:'varchar(64)'},
+      {name:'tenant_name',type:'varchar(255)'},
+      {name:'outlet',type:'varchar(255)'},
+      {name:'phone',type:'varchar(32)'},
+      {name:'outlet_category',type:'enum'},
+      {name:'area_sqm',type:'integer'},
+      {name:'tech_service_included',type:'boolean'},
+      {name:'can_load_anytime',type:'boolean'},
+      {name:'is_active',type:'boolean'},
+      {name:'created_at',type:'timestamp'},
+    ]
+  },
+  { id:'tenants', label:'tenants', color:'#3b5bdb', x:640, y:270,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'vk_user_id',type:'bigint'},
+      {name:'contract_id',type:'integer',fk:'rental_contracts'},
+      {name:'active_contract_id',type:'integer',fk:'rental_contracts'},
+      {name:'display_name',type:'varchar(255)'},
+      {name:'push_allowed',type:'boolean'},
+      {name:'authorized_at',type:'timestamp'},
+    ]
+  },
+  { id:'tenant_contracts', label:'tenant_contracts', color:'#3b5bdb', x:900, y:310,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'tenant_id',type:'integer',fk:'tenants'},
+      {name:'contract_id',type:'integer',fk:'rental_contracts'},
+      {name:'added_at',type:'timestamp'},
+    ]
+  },
+  { id:'bot_states', label:'bot_states', color:'#ae3ec9', x:640, y:500,
+    cols:[
+      {name:'vk_user_id',type:'bigint',pk:true},
+      {name:'state',type:'varchar(64)'},
+      {name:'data',type:'jsonb'},
+      {name:'updated_at',type:'timestamp'},
+    ]
+  },
+  { id:'import_export_requests', label:'import_export_requests', color:'#0ca678', x:30, y:30,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'tenant_id',type:'integer',fk:'tenants'},
+      {name:'category',type:'enum'},
+      {name:'priority',type:'enum'},
+      {name:'status',type:'enum'},
+      {name:'direction',type:'enum'},
+      {name:'car_info',type:'varchar(255)'},
+      {name:'planned_date',type:'timestamp'},
+      {name:'responsible_name',type:'varchar(255)'},
+      {name:'responsible_phone',type:'varchar(32)'},
+      {name:'cargo',type:'text'},
+      {name:'gate',type:'enum'},
+      {name:'sla_deadline',type:'timestamp'},
+      {name:'rating',type:'integer'},
+      {name:'created_at',type:'timestamp'},
+    ]
+  },
+  { id:'work_requests', label:'work_requests', color:'#0ca678', x:290, y:30,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'tenant_id',type:'integer',fk:'tenants'},
+      {name:'category',type:'enum'},
+      {name:'priority',type:'enum'},
+      {name:'status',type:'enum'},
+      {name:'description',type:'text'},
+      {name:'assigned_to',type:'integer',fk:'admins'},
+      {name:'predicted_work_type',type:'enum'},
+      {name:'confirmed_work_type',type:'enum'},
+      {name:'tech_chat_id',type:'integer',fk:'technician_chats'},
+      {name:'accepted_by_worker_id',type:'bigint'},
+      {name:'sla_deadline',type:'timestamp'},
+      {name:'rating',type:'integer'},
+      {name:'created_at',type:'timestamp'},
+    ]
+  },
+  { id:'pass_requests', label:'pass_requests', color:'#0ca678', x:30, y:420,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'tenant_id',type:'integer',fk:'tenants'},
+      {name:'category',type:'enum'},
+      {name:'priority',type:'enum'},
+      {name:'status',type:'enum'},
+      {name:'applicant_name',type:'varchar(255)'},
+      {name:'employee_full_name',type:'varchar(255)'},
+      {name:'employee_phone',type:'varchar(32)'},
+      {name:'rendered_text',type:'text'},
+      {name:'sla_deadline',type:'timestamp'},
+      {name:'rating',type:'integer'},
+      {name:'created_at',type:'timestamp'},
+    ]
+  },
+  { id:'admin_messages', label:'admin_messages', color:'#0ca678', x:290, y:430,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'tenant_id',type:'integer',fk:'tenants'},
+      {name:'text',type:'text'},
+      {name:'is_handled',type:'boolean'},
+      {name:'handled_by',type:'integer',fk:'admins'},
+      {name:'photo_ids',type:'jsonb'},
+      {name:'created_at',type:'timestamp'},
+    ]
+  },
+  { id:'technician_chats', label:'technician_chats', color:'#e67700', x:1160, y:30,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'worker_type',type:'enum'},
+      {name:'vk_peer_id',type:'bigint'},
+      {name:'is_active',type:'boolean'},
+      {name:'updated_at',type:'timestamp'},
+    ]
+  },
+  { id:'worker_schedules', label:'worker_schedules', color:'#e67700', x:1160, y:250,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'worker_type',type:'enum'},
+      {name:'shift_pattern',type:'varchar(16)'},
+      {name:'daily_start',type:'time'},
+      {name:'daily_end',type:'time'},
+      {name:'base_hours_critical',type:'integer'},
+      {name:'base_hours_high',type:'integer'},
+      {name:'base_hours_medium',type:'integer'},
+      {name:'base_hours_low',type:'integer'},
+      {name:'load_factor_hours',type:'float'},
+      {name:'is_active',type:'boolean'},
+    ]
+  },
+  { id:'system_state', label:'system_state', color:'#e67700', x:1160, y:510,
+    cols:[
+      {name:'id',type:'integer',pk:true},
+      {name:'mode',type:'enum'},
+      {name:'pause_reason',type:'text'},
+      {name:'paused_by',type:'integer',fk:'admins'},
+      {name:'paused_at',type:'timestamp'},
+      {name:'resume_after',type:'timestamp'},
+      {name:'updated_at',type:'timestamp'},
+    ]
+  },
+  { id:'import_export_schedules', label:'import_export_schedules', color:'#0ca678', x:30, y:720,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'tenant_id',type:'integer',fk:'tenants'},
+      {name:'title',type:'varchar(255)'},
+      {name:'direction',type:'enum'},
+      {name:'gate',type:'enum'},
+      {name:'cron_expr',type:'varchar(64)'},
+      {name:'remind_hours_before',type:'integer'},
+      {name:'is_active',type:'boolean'},
+      {name:'created_at',type:'timestamp'},
+    ]
+  },
+  { id:'audit_log', label:'audit_log', color:'#ae3ec9', x:640, y:700,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'request_type',type:'varchar(32)'},
+      {name:'request_id',type:'integer'},
+      {name:'actor_id',type:'integer',fk:'admins'},
+      {name:'actor_kind',type:'varchar(16)'},
+      {name:'action',type:'varchar(64)'},
+      {name:'payload',type:'jsonb'},
+      {name:'created_at',type:'timestamp'},
+    ]
+  },
+  { id:'report_snapshots', label:'report_snapshots', color:'#ae3ec9', x:900, y:700,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'period_type',type:'varchar(16)'},
+      {name:'period_start',type:'timestamp'},
+      {name:'period_end',type:'timestamp'},
+      {name:'metrics',type:'jsonb'},
+      {name:'created_at',type:'timestamp'},
+    ]
+  },
+  { id:'ml_predictions', label:'ml_predictions', color:'#ae3ec9', x:290, y:710,
+    cols:[
+      {name:'id',type:'serial',pk:true},
+      {name:'request_id',type:'integer'},
+      {name:'request_type',type:'varchar(32)'},
+      {name:'input_text',type:'text'},
+      {name:'predicted_label',type:'varchar(64)'},
+      {name:'confidence',type:'float'},
+      {name:'confirmed_label',type:'varchar(64)'},
+      {name:'was_correct',type:'boolean'},
+      {name:'model_version',type:'varchar(32)'},
+      {name:'created_at',type:'timestamp'},
+    ]
+  },
+];
+
+const FK_LINES = [
+  {from:'tenants',fromCol:'contract_id',to:'rental_contracts',toCol:'id'},
+  {from:'tenants',fromCol:'active_contract_id',to:'rental_contracts',toCol:'id'},
+  {from:'tenant_contracts',fromCol:'tenant_id',to:'tenants',toCol:'id'},
+  {from:'tenant_contracts',fromCol:'contract_id',to:'rental_contracts',toCol:'id'},
+  {from:'import_export_requests',fromCol:'tenant_id',to:'tenants',toCol:'id'},
+  {from:'work_requests',fromCol:'tenant_id',to:'tenants',toCol:'id'},
+  {from:'work_requests',fromCol:'assigned_to',to:'admins',toCol:'id'},
+  {from:'work_requests',fromCol:'tech_chat_id',to:'technician_chats',toCol:'id'},
+  {from:'pass_requests',fromCol:'tenant_id',to:'tenants',toCol:'id'},
+  {from:'admin_messages',fromCol:'tenant_id',to:'tenants',toCol:'id'},
+  {from:'admin_messages',fromCol:'handled_by',to:'admins',toCol:'id'},
+  {from:'system_state',fromCol:'paused_by',to:'admins',toCol:'id'},
+  {from:'audit_log',fromCol:'actor_id',to:'admins',toCol:'id'},
+  {from:'import_export_schedules',fromCol:'tenant_id',to:'tenants',toCol:'id'},
+];
+
+const LINE_COLORS = ['#3b5bdb','#0ca678','#e67700','#ae3ec9','#e03131','#1098ad','#2f9e44','#f59f00','#c2255c','#5f3dc4','#0b7285','#862e9c','#e8590c','#364fc7'];
+
+let scale = 0.75;
+let positions = {};
+TABLES.forEach(t => positions[t.id] = {x: t.x, y: t.y});
+
+function rowHeight() { return 20; }
+function headerHeight() { return 30; }
+
+function getRowY(tableId, colName) {
+  const t = TABLES.find(x=>x.id===tableId);
+  if(!t) return 0;
+  const p = positions[tableId];
+  const idx = t.cols.findIndex(c=>c.name===colName);
+  return p.y + headerHeight() + (idx + 0.5) * rowHeight() + 3;
+}
+
+function buildCard(t) {
+  const div = document.createElement('div');
+  div.className = 'table-card';
+  div.id = 'card_' + t.id;
+  div.style.left = t.x + 'px';
+  div.style.top = t.y + 'px';
+
+  const hdr = document.createElement('div');
+  hdr.className = 'table-header';
+  hdr.style.background = t.color;
+  hdr.textContent = t.label;
+  div.appendChild(hdr);
+
+  const body = document.createElement('div');
+  body.className = 'table-body';
+
+  t.cols.forEach(col => {
+    const row = document.createElement('div');
+    row.className = 'table-row' + (col.pk?' pk':col.fk?' fk':'');
+
+    if (col.pk) {
+      const b = document.createElement('span');
+      b.className = 'badge badge-pk'; b.textContent = 'PK';
+      row.appendChild(b);
+    } else if (col.fk) {
+      const b = document.createElement('span');
+      b.className = 'badge badge-fk'; b.textContent = 'FK';
+      row.appendChild(b);
+    } else {
+      const s = document.createElement('span');
+      s.className = 'spacer';
+      row.appendChild(s);
+    }
+
+    const nm = document.createElement('span');
+    nm.className = 'col-name';
+    nm.textContent = col.name;
+    row.appendChild(nm);
+
+    const tp = document.createElement('span');
+    tp.className = 'col-type';
+    tp.textContent = col.type;
+    row.appendChild(tp);
+
+    body.appendChild(row);
+  });
+  div.appendChild(body);
+
+  let dragging = false, sx, sy, sl, st;
+  div.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    dragging = true;
+    sx = e.clientX; sy = e.clientY;
+    sl = parseInt(div.style.left); st = parseInt(div.style.top);
+    e.preventDefault(); e.stopPropagation();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const dx = (e.clientX - sx) / scale;
+    const dy = (e.clientY - sy) / scale;
+    const nx = sl + dx, ny = st + dy;
+    div.style.left = nx + 'px';
+    div.style.top = ny + 'px';
+    positions[t.id] = {x: nx, y: ny};
+    drawLines();
+  });
+  document.addEventListener('mouseup', () => dragging = false);
+
+  return div;
+}
+
+function drawLines() {
+  const svg = document.getElementById('svg-layer');
+  svg.innerHTML = '';
+
+  // Create defs
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  svg.appendChild(defs);
+
+  FK_LINES.forEach((fk, i) => {
+    const fromT = TABLES.find(x=>x.id===fk.from);
+    const toT = TABLES.find(x=>x.id===fk.to);
+    if(!fromT || !toT) return;
+
+    const fp = positions[fk.from];
+    const tp = positions[fk.to];
+    const W = 210;
+
+    const fy = getRowY(fk.from, fk.fromCol);
+    const ty = getRowY(fk.to, fk.toCol);
+
+    const fmid = fp.x + W/2;
+    const tmid = tp.x + W/2;
+
+    let fx, tx;
+    if (fmid <= tmid) {
+      fx = fp.x + W; tx = tp.x;
+    } else {
+      fx = fp.x; tx = tp.x + W;
+    }
+
+    const dist = Math.abs(fx - tx);
+    const cpx = dist * 0.4;
+    const cx1 = fx + (fmid <= tmid ? cpx : -cpx);
+    const cx2 = tx + (fmid <= tmid ? -cpx : cpx);
+
+    const color = LINE_COLORS[i % LINE_COLORS.length];
+
+    // Marker
+    const mid = document.createElementNS('http://www.w3.org/2000/svg','marker');
+    mid.setAttribute('id','m'+i);
+    mid.setAttribute('markerWidth','8');
+    mid.setAttribute('markerHeight','6');
+    mid.setAttribute('refX','7');
+    mid.setAttribute('refY','3');
+    mid.setAttribute('orient','auto');
+    const ap = document.createElementNS('http://www.w3.org/2000/svg','path');
+    ap.setAttribute('d','M0,0 L0,6 L8,3 z');
+    ap.setAttribute('fill', color);
+    mid.appendChild(ap);
+    defs.appendChild(mid);
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',`M${fx},${fy} C${cx1},${fy} ${cx2},${ty} ${tx},${ty}`);
+    path.setAttribute('stroke', color);
+    path.setAttribute('stroke-width','1.8');
+    path.setAttribute('fill','none');
+    path.setAttribute('stroke-opacity','0.65');
+    path.setAttribute('marker-end',`url(#m${i})`);
+    svg.appendChild(path);
+  });
+}
+
+function applyScale() {
+  document.getElementById('canvas').style.transform = `scale(${scale})`;
+}
+function zoomIn() { scale = Math.min(scale+0.1, 2.5); applyScale(); }
+function zoomOut() { scale = Math.max(scale-0.1, 0.25); applyScale(); }
+function resetView() {
+  scale = 0.75;
+  TABLES.forEach(t => {
+    positions[t.id] = {x:t.x, y:t.y};
+    const c = document.getElementById('card_'+t.id);
+    if(c) { c.style.left=t.x+'px'; c.style.top=t.y+'px'; }
+  });
+  applyScale();
+  drawLines();
+}
+
+document.getElementById('viewport').addEventListener('wheel', e => {
+  e.preventDefault();
+  if (e.deltaY < 0) zoomIn(); else zoomOut();
+}, {passive:false});
+
+// Pan canvas
+let panning=false, panX0, panY0, canLeft0, canTop0;
+document.getElementById('viewport').addEventListener('mousedown', e => {
+  if (e.target !== document.getElementById('viewport') && e.target !== document.getElementById('canvas') && e.target !== document.getElementById('svg-layer')) return;
+  panning=true; panX0=e.clientX; panY0=e.clientY;
+  const c = document.getElementById('canvas');
+  canLeft0 = parseInt(c.style.left||0); canTop0 = parseInt(c.style.top||0);
+});
+document.addEventListener('mousemove', e => {
+  if(!panning) return;
+  const c = document.getElementById('canvas');
+  c.style.left = (canLeft0 + e.clientX - panX0)+'px';
+  c.style.top  = (canTop0  + e.clientY - panY0)+'px';
+});
+document.addEventListener('mouseup', () => panning=false);
+
+window.addEventListener('load', () => {
+  const canvas = document.getElementById('canvas');
+  TABLES.forEach(t => { canvas.appendChild(buildCard(t)); });
+  applyScale();
+  setTimeout(drawLines, 80);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>АРМ Аренда</title>
+  <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:        #f0e8df;
+      --sidebar:   #e8ddd4;
+      --card:      #ffffff;
+      --accent:    #8b6f5e;
+      --accent2:   #a07860;
+      --text:      #2d2218;
+      --muted:     #7a6558;
+      --border:    #d5c9be;
+      --new:       #e8a040;
+      --progress:  #5b9bd5;
+      --done:      #4aaa78;
+      --rejected:  #cc5a5a;
+      --radius:    12px;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* ── SIDEBAR ── */
+    #sidebar {
+      width: 240px;
+      min-height: 100vh;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .sidebar-logo {
+      padding: 24px 20px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo .logo-icon {
+      width: 40px; height: 40px;
+      background: var(--accent);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 700; font-size: 18px;
+      margin-bottom: 10px;
+    }
+    .sidebar-logo .logo-title { font-size: 15px; font-weight: 700; color: var(--text); }
+    .sidebar-logo .logo-sub   { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    nav { padding: 12px 10px; flex: 1; }
+    .nav-section-label {
+      font-size: 10px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted);
+      padding: 10px 10px 4px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 8px;
+      cursor: pointer; font-size: 14px; color: var(--muted);
+      transition: background 0.15s, color 0.15s;
+      user-select: none;
+    }
+    .nav-item:hover { background: rgba(139,111,94,0.12); color: var(--text); }
+    .nav-item.active { background: var(--accent); color: #fff; }
+    .nav-item .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+    .nav-badge {
+      margin-left: auto; background: var(--rejected);
+      color: #fff; border-radius: 20px; font-size: 11px;
+      padding: 1px 7px; font-weight: 600;
+    }
+    .nav-item.active .nav-badge { background: rgba(255,255,255,0.3); }
+
+    .sidebar-user {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .sidebar-user .user-name { font-weight: 600; color: var(--text); }
+    .sidebar-user .user-sub  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .sidebar-user .logout-btn {
+      margin-top: 8px; font-size: 12px; color: var(--muted);
+      background: none; border: none; cursor: pointer; padding: 0;
+    }
+    .sidebar-user .logout-btn:hover { color: var(--rejected); }
+
+    /* ── MAIN CONTENT ── */
+    #main {
+      flex: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .topbar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      height: 60px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .topbar-title { font-size: 16px; font-weight: 700; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+    .btn {
+      padding: 7px 16px; border-radius: 8px; font-size: 13px;
+      font-weight: 600; cursor: pointer; border: none; transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-ghost   { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+    .page-content {
+      flex: 1; overflow-y: auto; padding: 28px;
+    }
+
+    /* ── STAT CARDS ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 14px; margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--card); border-radius: var(--radius);
+      padding: 18px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .stat-card .stat-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .stat-card .stat-value { font-size: 32px; font-weight: 700; margin-top: 6px; }
+    .stat-card.c-total    .stat-value { color: var(--accent); }
+    .stat-card.c-new      .stat-value { color: var(--new); }
+    .stat-card.c-progress .stat-value { color: var(--progress); }
+    .stat-card.c-done     .stat-value { color: var(--done); }
+    .stat-card.c-rejected .stat-value { color: var(--rejected); }
+    .stat-card.c-msg      .stat-value { color: var(--rejected); }
+
+    /* ── CARDS / PANELS ── */
+    .card {
+      background: var(--card); border-radius: var(--radius);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06); overflow: hidden;
+    }
+    .card-header {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+    }
+    .card-body { padding: 16px 20px; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+
+    /* ── TABLES ── */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th {
+      background: var(--bg); text-align: left;
+      padding: 10px 14px; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody td { padding: 10px 14px; }
+    tbody tr:hover { background: rgba(0,0,0,0.015); }
+
+    /* ── BADGES ── */
+    .badge {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      padding: 2px 8px; border-radius: 20px;
+    }
+    .badge-new       { background: #fef3cd; color: #7d5a00; }
+    .badge-accepted  { background: #d0e8ff; color: #1a5fa0; }
+    .badge-progress  { background: #dbeafe; color: #1e4fa0; }
+    .badge-done      { background: #d1fae5; color: #065f46; }
+    .badge-rejected  { background: #fee2e2; color: #991b1b; }
+    .badge-active    { background: #d1fae5; color: #065f46; }
+    .badge-inactive  { background: #f3f4f6; color: #6b7280; }
+    .badge-handled   { background: #d1fae5; color: #065f46; }
+    .badge-unhandled { background: #fee2e2; color: #991b1b; }
+
+    /* ── REQUEST CARDS ── */
+    .req-card {
+      background: var(--card); border-radius: var(--radius);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      padding: 16px 18px; margin-bottom: 12px;
+    }
+    .req-card-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .req-id { font-weight: 700; font-size: 14px; }
+    .req-date { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .req-details { font-size: 13px; line-height: 1.6; }
+    .req-details b { color: var(--text); }
+    .req-details span { color: var(--muted); }
+    .req-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+    .btn-accept   { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+    .btn-done     { background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; }
+    .btn-reject   { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+    .btn-progress { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+
+    /* ── FILTER TABS ── */
+    .filter-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .filter-tab {
+      padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      cursor: pointer; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); transition: all 0.15s;
+    }
+    .filter-tab:hover  { border-color: var(--accent); color: var(--accent); }
+    .filter-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* ── FORM ── */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-group label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
+    .form-group input, .form-group select {
+      width: 100%; padding: 8px 12px; border-radius: 8px;
+      border: 1px solid var(--border); font-size: 13px; background: var(--bg);
+      outline: none; transition: border-color 0.15s;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+    .form-footer { display: flex; gap: 10px; margin-top: 16px; }
+    .form-error { color: var(--rejected); font-size: 12px; margin-top: 8px; display: none; }
+    .form-error.visible { display: block; }
+
+    /* ── SYSTEM STATE PANEL ── */
+    .sys-panel { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .sys-badge {
+      padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600;
+    }
+    .sys-normal { background: #d1fae5; color: #065f46; }
+    .sys-paused { background: #fee2e2; color: #991b1b; }
+
+    /* ── MESSAGE CARDS ── */
+    .msg-card {
+      background: var(--card); border-radius: var(--radius);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      padding: 16px 18px; margin-bottom: 12px;
+    }
+    .msg-card.handled { opacity: 0.65; }
+
+    /* ── BOOT SCREEN ── */
+    #boot-view {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: var(--bg); flex: 1;
+    }
+    .boot-box {
+      background: var(--card); border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.1); padding: 28px 32px;
+      width: 100%; max-width: 420px;
+    }
+    .boot-logo { text-align: center; margin-bottom: 20px; }
+    .boot-logo .logo-icon {
+      width: 52px; height: 52px; background: var(--accent);
+      border-radius: 14px; display: inline-flex; align-items: center;
+      justify-content: center; color: #fff; font-size: 22px; font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .boot-logo h2 { font-size: 18px; font-weight: 700; color: var(--text); }
+    .boot-status { font-size: 14px; color: var(--muted); text-align: center; margin-bottom: 12px; }
+    .boot-steps { font-size: 13px; font-family: monospace; line-height: 1.7; }
+    .step-ok   { color: var(--done); }
+    .step-fail { color: var(--rejected); }
+    .step-wait { color: var(--progress); }
+    .boot-error {
+      background: #fff1f2; border: 1px solid #fecdd3; border-radius: 8px;
+      padding: 12px 14px; margin-top: 14px; font-size: 12px;
+      color: var(--rejected); white-space: pre-wrap; display: none;
+    }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .hidden { display: none !important; }
+    .page   { display: none; }
+    .page.active { display: block; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════
+     BOOT SCREEN
+══════════════════════════════════════════════════════ -->
+<div id="boot-view">
+  <div class="boot-box">
+    <div class="boot-logo">
+      <div class="logo-icon">А</div>
+      <h2>АРМ Аренда</h2>
+    </div>
+    <p id="boot-status" class="boot-status">Запуск приложения…</p>
+    <div id="boot-steps" class="boot-steps"></div>
+    <pre id="boot-error" class="boot-error"></pre>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     APP SHELL
+══════════════════════════════════════════════════════ -->
+<div id="app-view" class="hidden" style="display:flex;width:100%;">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">А</div>
+      <div class="logo-title">АРМ Аренда</div>
+      <div class="logo-sub">Управление арендой</div>
+    </div>
+
+    <nav>
+      <div class="nav-section-label">Главное</div>
+      <div class="nav-item active" data-page="dashboard">
+        <span class="nav-icon">⊞</span> Дашборд
+      </div>
+
+      <div class="nav-section-label">Аренда</div>
+      <div class="nav-item" data-page="contracts">
+        <span class="nav-icon">📄</span> Договоры
+      </div>
+      <div class="nav-item" data-page="requests">
+        <span class="nav-icon">📋</span> Заявки
+        <span class="nav-badge" id="nav-badge-req" style="display:none">0</span>
+      </div>
+      <div class="nav-item" data-page="messages">
+        <span class="nav-icon">✉️</span> Сообщения
+        <span class="nav-badge" id="nav-badge-msg" style="display:none">0</span>
+      </div>
+
+      <div class="nav-section-label">Система</div>
+      <div class="nav-item" data-page="settings">
+        <span class="nav-icon">⚙️</span> Настройки
+      </div>
+    </nav>
+
+    <div class="sidebar-user">
+      <div class="user-name" id="user-name">…</div>
+      <div class="user-sub" id="user-sub">Администратор</div>
+      <button class="logout-btn" onclick="doLogout()">Выйти из аккаунта</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div id="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">Дашборд</div>
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-sm" onclick="refreshCurrentPage()">↻ Обновить</button>
+      </div>
+    </div>
+
+    <div class="page-content">
+
+      <!-- ── ДАШБОРД ── -->
+      <div id="page-dashboard" class="page active">
+        <div class="stats-grid">
+          <div class="stat-card c-total">
+            <div class="stat-label">Всего заявок</div>
+            <div class="stat-value" id="st-total">—</div>
+          </div>
+          <div class="stat-card c-new">
+            <div class="stat-label">Новые</div>
+            <div class="stat-value" id="st-new">—</div>
+          </div>
+          <div class="stat-card c-progress">
+            <div class="stat-label">В работе</div>
+            <div class="stat-value" id="st-progress">—</div>
+          </div>
+          <div class="stat-card c-done">
+            <div class="stat-label">Выполнено</div>
+            <div class="stat-value" id="st-done">—</div>
+          </div>
+          <div class="stat-card c-rejected">
+            <div class="stat-label">Отклонено</div>
+            <div class="stat-value" id="st-rejected">—</div>
+          </div>
+          <div class="stat-card c-msg">
+            <div class="stat-label">Непрочитанных</div>
+            <div class="stat-value" id="st-msg">—</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <span style="color:var(--rejected)">●</span> Последние сообщения
+            </div>
+            <div class="card-body" id="dash-messages">
+              <div style="color:var(--muted);font-size:13px;">Загрузка…</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span style="color:var(--new)">●</span> Последние заявки
+            </div>
+            <div class="card-body" id="dash-requests">
+              <div style="color:var(--muted);font-size:13px;">Загрузка…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ДОГОВОРЫ ── -->
+      <div id="page-contracts" class="page">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+          <div></div>
+          <button class="btn btn-primary" onclick="showContractForm(null)">+ Новый договор</button>
+        </div>
+        <!-- форма создания/редактирования -->
+        <div id="contract-form" class="card hidden" style="margin-bottom:18px;">
+          <div class="card-header" id="contract-form-title">Новый договор</div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="form-group"><label>Номер договора *</label><input id="c-number" /></div>
+              <div class="form-group"><label>Арендатор *</label><input id="c-tenant" /></div>
+              <div class="form-group"><label>Торговая точка</label><input id="c-outlet" /></div>
+              <div class="form-group"><label>Телефон</label><input id="c-phone" /></div>
+            </div>
+            <div class="form-error" id="c-err"></div>
+            <div class="form-footer">
+              <button class="btn btn-primary" onclick="saveContract()">Сохранить</button>
+              <button class="btn btn-ghost" onclick="hideContractForm()">Отмена</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th><th>Номер</th><th>Арендатор</th>
+                  <th>Торговая точка</th><th>Телефон</th><th>Статус</th><th style="text-align:right">Действия</th>
+                </tr>
+              </thead>
+              <tbody id="contracts-tbody">
+                <tr><td colspan="7" style="color:var(--muted)">Загрузка…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ЗАЯВКИ ── -->
+      <div id="page-requests" class="page">
+        <div class="filter-tabs" id="req-filters">
+          <div class="filter-tab active" data-rfilter="all">Все</div>
+          <div class="filter-tab" data-rfilter="impex">Ввоз / Вывоз</div>
+          <div class="filter-tab" data-rfilter="work">Работы</div>
+          <div class="filter-tab" data-rfilter="pass">Пропуска</div>
+        </div>
+        <div id="requests-list"></div>
+      </div>
+
+      <!-- ── СООБЩЕНИЯ ── -->
+      <div id="page-messages" class="page">
+        <div id="messages-list"></div>
+      </div>
+
+      <!-- ── НАСТРОЙКИ ── -->
+      <div id="page-settings" class="page">
+        <div class="card" style="max-width:560px;">
+          <div class="card-header">⚙️ Режим работы бота</div>
+          <div class="card-body">
+            <div class="sys-panel">
+              <div>
+                <div style="font-size:13px;color:var(--muted);margin-bottom:6px;">Текущий статус</div>
+                <span class="sys-badge sys-normal" id="sys-badge">Загрузка…</span>
+              </div>
+              <div id="sys-pause-info" style="font-size:13px;color:var(--muted);display:none;"></div>
+            </div>
+            <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="setSysMode('normal')">Включить нормальный режим</button>
+              <button class="btn btn-ghost"   onclick="openPauseDialog()">Поставить на паузу</button>
+            </div>
+            <div id="pause-dialog" class="hidden" style="margin-top:18px;border-top:1px solid var(--border);padding-top:16px;">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Причина паузы</label>
+                  <input id="pause-reason" placeholder="например: техническое обслуживание" />
+                </div>
+                <div class="form-group">
+                  <label>Возобновить до (необязательно)</label>
+                  <input id="pause-until" type="datetime-local" />
+                </div>
+              </div>
+              <div class="form-footer">
+                <button class="btn btn-primary" onclick="setSysMode('paused')">Поставить на паузу</button>
+                <button class="btn btn-ghost"   onclick="closePauseDialog()">Отмена</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /page-content -->
+  </div><!-- /main -->
+</div><!-- /app-view -->
+
+<script>
+//=========================================================
+// CONFIG
+//=========================================================
+// Замени на свой ngrok-адрес когда запускаешь сервер
+const API_BASE  = window.__API_BASE__ || window.location.origin; // автоматически берёт текущий домен
+const TOKEN_KEY = "rental_bot_token";
+
+//=========================================================
+// UTILS
+//=========================================================
+const $  = (sel, ctx) => (ctx || document).querySelector(sel);
+const $$ = (sel, ctx) => (ctx || document).querySelectorAll(sel);
+const getToken   = () => localStorage.getItem(TOKEN_KEY);
+const setToken   = (t) => localStorage.setItem(TOKEN_KEY, t);
+const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+
+async function api(path, opts = {}) {
+  const headers = { "ngrok-skip-browser-warning": "true", ...(opts.headers || {}) };
+  if (opts.body && typeof opts.body === "string") headers["Content-Type"] = "application/json";
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(API_BASE + path, { ...opts, headers });
+  if (res.status === 401) { clearToken(); throw new Error("Сессия истекла"); }
+  if (!res.ok) { const t = await res.text(); throw new Error(`${res.status}: ${t}`); }
+  return res.json();
+}
+
+function fmtDate(iso) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("ru-RU", {
+    day:"2-digit", month:"2-digit", year:"2-digit", hour:"2-digit", minute:"2-digit"
+  });
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function statusBadge(s) {
+  const map = {
+    new:             ["Новая",     "badge-new"],
+    accepted:        ["Принята",   "badge-accepted"],
+    in_progress:     ["В работе",  "badge-progress"],
+    awaiting_approval:["Ожидает",  "badge-accepted"],
+    done:            ["Выполнено", "badge-done"],
+    closed:          ["Закрыта",   "badge-done"],
+    rejected:        ["Отклонено", "badge-rejected"],
+  };
+  const [label, cls] = map[s] || [s, "badge-new"];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+function withTimeout(promise, ms, msg) {
+  return Promise.race([promise, new Promise((_,r) => setTimeout(() => r(new Error(msg)), ms))]);
+}
+
+//=========================================================
+// BOOT
+//=========================================================
+function bootStep(text) {
+  const el = document.createElement("div");
+  el.innerHTML = `<span class="step-wait">… </span>${text}`;
+  $("#boot-steps").appendChild(el);
+  return el;
+}
+function updateStep(el, text, state) {
+  const icon = state === "ok" ? "✓" : state === "fail" ? "✗" : "…";
+  const cls  = state === "ok" ? "step-ok" : state === "fail" ? "step-fail" : "step-wait";
+  el.innerHTML = `<span class="${cls}">${icon} </span>${text}`;
+}
+function showBootError(msg) {
+  $("#boot-status").textContent = "Не удалось запустить приложение";
+  const e = $("#boot-error"); e.textContent = msg; e.style.display = "block";
+}
+
+async function bootstrap() {
+  const s1 = bootStep("VKWebAppInit…");
+  try {
+    await withTimeout(vkBridge.send("VKWebAppInit"), 5000, "Таймаут VKWebAppInit");
+    updateStep(s1, "VKWebAppInit: OK", "ok");
+  } catch (e) {
+    updateStep(s1, "VKWebAppInit: " + e.message, "fail");
+  }
+
+  const s2 = bootStep("Чтение параметров запуска…");
+  const qs = window.location.search.slice(1);
+  if (!qs) {
+    updateStep(s2, "Параметры запуска пусты", "fail");
+    showBootError(
+      "Не найдены параметры запуска VK.\n\n" +
+      "Приложение должно открываться через vk.com/app<APP_ID>, а не напрямую."
+    );
+    return;
+  }
+  updateStep(s2, `Параметры запуска: ${qs.length} симв.`, "ok");
+
+  const s3 = bootStep("Авторизация на сервере…");
+  let data;
+  try {
+    const resp = await withTimeout(
+      fetch(API_BASE + "/api/auth/vk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+        body: JSON.stringify({ query_string: qs }),
+      }), 10000, "Таймаут запроса (10 с)"
+    );
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
+    data = await resp.json();
+    updateStep(s3, `Авторизация: OK (vk_user_id=${data.vk_user_id})`, "ok");
+  } catch (e) {
+    updateStep(s3, "Ошибка: " + e.message, "fail");
+    showBootError(
+      "Не удалось получить токен от backend.\n\nПричина: " + e.message +
+      "\n\nПроверьте:\n1) uvicorn запущен\n2) ngrok туннель активен\n" +
+      "3) VK_APP_ID и VK_APP_SECURE_KEY в .env\n4) Ваш VK ID есть в ADMIN_VK_IDS"
+    );
+    return;
+  }
+  setToken(data.access_token);
+
+  const s4 = bootStep("Получение профиля VK…");
+  let displayName = `VK ID ${data.vk_user_id}`;
+  try {
+    const info = await withTimeout(vkBridge.send("VKWebAppGetUserInfo"), 3000, "Таймаут");
+    if (info?.first_name) displayName = `${info.first_name} ${info.last_name || ""}`.trim();
+    updateStep(s4, `Профиль: ${displayName}`, "ok");
+  } catch (_) {
+    updateStep(s4, "Профиль недоступен (продолжаем)", "ok");
+  }
+
+  $("#user-name").textContent = displayName;
+  bootStep("Запуск панели управления…");
+  setTimeout(showApp, 300);
+}
+
+async function tryUseSavedToken() {
+  if (!getToken()) return false;
+  try { await api("/api/contracts"); return true; }
+  catch (_) { clearToken(); return false; }
+}
+
+function showApp() {
+  $("#boot-view").classList.add("hidden");
+  const av = $("#app-view");
+  av.classList.remove("hidden");
+  av.style.display = "flex";
+  switchPage("dashboard");
+  setInterval(() => {
+    if (currentPage === "dashboard") loadDashboard();
+  }, 30000);
+}
+
+function doLogout() {
+  clearToken();
+  location.reload();
+}
+
+//=========================================================
+// NAVIGATION
+//=========================================================
+let currentPage = "dashboard";
+
+const PAGE_TITLES = {
+  dashboard: "Дашборд",
+  contracts: "Договоры аренды",
+  requests:  "Заявки от арендаторов",
+  messages:  "Сообщения от арендаторов",
+  settings:  "Настройки системы",
+};
+
+function switchPage(name) {
+  currentPage = name;
+  $$(".page").forEach(el => el.classList.toggle("active", el.id === "page-" + name));
+  $$(".nav-item").forEach(el =>
+    el.classList.toggle("active", el.dataset.page === name)
+  );
+  $("#topbar-title").textContent = PAGE_TITLES[name] || name;
+  if (name === "dashboard") loadDashboard();
+  if (name === "contracts") loadContracts();
+  if (name === "requests")  loadRequests();
+  if (name === "messages")  loadMessages();
+  if (name === "settings")  loadSettings();
+}
+
+$$(".nav-item").forEach(el =>
+  el.addEventListener("click", () => switchPage(el.dataset.page))
+);
+
+function refreshCurrentPage() { switchPage(currentPage); }
+
+//=========================================================
+// ДАШБОРД
+//=========================================================
+async function loadDashboard() {
+  try {
+    const [impex, work, pass, msgs] = await Promise.all([
+      api("/api/requests/import-export"),
+      api("/api/requests/work"),
+      api("/api/requests/pass"),
+      api("/api/messages"),
+    ]);
+    const all = [
+      ...impex.map(r => ({ ...r, _kind: "impex" })),
+      ...work .map(r => ({ ...r, _kind: "work"  })),
+      ...pass .map(r => ({ ...r, _kind: "pass"  })),
+    ];
+
+    $("#st-total").textContent    = all.length;
+    $("#st-new").textContent      = all.filter(r => r.status === "new").length;
+    $("#st-progress").textContent = all.filter(r => r.status === "in_progress").length;
+    $("#st-done").textContent     = all.filter(r => r.status === "done").length;
+    $("#st-rejected").textContent = all.filter(r => r.status === "rejected").length;
+    const unread = msgs.filter(m => !m.is_handled).length;
+    $("#st-msg").textContent = unread;
+    updateBadges(all.filter(r => r.status === "new").length, unread);
+
+    const lastMsgs = [...msgs].sort((a,b) => new Date(b.created_at)-new Date(a.created_at)).slice(0, 5);
+    $("#dash-messages").innerHTML = lastMsgs.length
+      ? lastMsgs.map(m => `
+        <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:13px;font-weight:600;">#${m.id} · арендатор ${m.tenant_id}</span>
+            <span class="badge ${m.is_handled ? 'badge-handled' : 'badge-unhandled'}">${m.is_handled ? 'обработано' : 'новое'}</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin:2px 0;">${fmtDate(m.created_at)}</div>
+          <div style="font-size:13px;margin-top:4px;overflow:hidden;max-height:2.8em;line-height:1.4;">${esc(m.text)}</div>
+        </div>`).join("")
+      : '<div style="color:var(--muted);font-size:13px;">Сообщений нет</div>';
+
+    const lastReq = [...all].sort((a,b) => new Date(b.created_at)-new Date(a.created_at)).slice(0, 5);
+    $("#dash-requests").innerHTML = lastReq.length
+      ? lastReq.map(r => {
+          const title = r._kind === "impex" ? `${r.direction==="inbound"?"Ввоз":"Вывоз"}: ${esc(r.car_info)}`
+                      : r._kind === "work"  ? `Работы: ${esc((r.description||"").slice(0,40))}`
+                                             : `Пропуск: ${esc(r.employee_full_name)}`;
+          return `
+          <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:13px;font-weight:600;">#${r.id} ${title}</span>
+              ${statusBadge(r.status)}
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">${fmtDate(r.created_at)}</div>
+          </div>`;
+        }).join("")
+      : '<div style="color:var(--muted);font-size:13px;">Заявок нет</div>';
+  } catch (e) { console.error("loadDashboard:", e); }
+}
+
+function updateBadges(newReqs, unreadMsgs) {
+  const br = $("#nav-badge-req");
+  const bm = $("#nav-badge-msg");
+  br.textContent = newReqs; br.style.display = newReqs > 0 ? "" : "none";
+  bm.textContent = unreadMsgs; bm.style.display = unreadMsgs > 0 ? "" : "none";
+}
+
+//=========================================================
+// ДОГОВОРЫ
+//=========================================================
+let editingContractId = null;
+
+async function loadContracts() {
+  try {
+    const rows = await api("/api/contracts");
+    const tbody = $("#contracts-tbody");
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">Договоров пока нет</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(r => `
+      <tr style="${r.is_active ? "" : "opacity:0.55;"}">
+        <td>${r.id}</td>
+        <td style="font-family:monospace;">${esc(r.number)}</td>
+        <td>${esc(r.tenant_name)}</td>
+        <td>${esc(r.outlet || "—")}</td>
+        <td>${esc(r.phone  || "—")}</td>
+        <td><span class="badge ${r.is_active ? "badge-active" : "badge-inactive"}">${r.is_active ? "Активен" : "Деактивирован"}</span></td>
+        <td style="text-align:right;white-space:nowrap;">
+          <button class="btn btn-ghost btn-sm" style="margin-right:6px;"
+            onclick='showContractForm(${JSON.stringify(r)})'>Изменить</button>
+          <button class="btn btn-ghost btn-sm"
+            onclick="toggleContractActive(${r.id}, ${!r.is_active})">${r.is_active ? "Деактивировать" : "Активировать"}</button>
+        </td>
+      </tr>`).join("");
+  } catch (e) {
+    $("#contracts-tbody").innerHTML = `<tr><td colspan="7" style="color:var(--rejected)">Ошибка: ${esc(e.message)}</td></tr>`;
+  }
+}
+
+function showContractForm(row) {
+  editingContractId = row ? row.id : null;
+  $("#contract-form-title").textContent = row ? `Редактирование договора #${row.id}` : "Новый договор";
+  $("#c-number").value = row?.number      || "";
+  $("#c-tenant").value = row?.tenant_name || "";
+  $("#c-outlet").value = row?.outlet      || "";
+  $("#c-phone").value  = row?.phone       || "";
+  $("#c-err").classList.remove("visible");
+  $("#contract-form").classList.remove("hidden");
+}
+function hideContractForm() {
+  $("#contract-form").classList.add("hidden");
+  editingContractId = null;
+}
+
+window.showContractForm    = showContractForm;
+window.hideContractForm    = hideContractForm;
+
+async function saveContract() {
+  const body = {
+    number:      $("#c-number").value.trim(),
+    tenant_name: $("#c-tenant").value.trim(),
+    outlet:      $("#c-outlet").value.trim() || null,
+    phone:       $("#c-phone").value.trim()  || null,
+  };
+  if (!body.number || !body.tenant_name) {
+    const e = $("#c-err"); e.textContent = "Заполните номер договора и арендатора"; e.classList.add("visible");
+    return;
+  }
+  try {
+    if (editingContractId === null)
+      await api("/api/contracts", { method: "POST", body: JSON.stringify(body) });
+    else
+      await api(`/api/contracts/${editingContractId}`, { method: "PATCH", body: JSON.stringify(body) });
+    hideContractForm();
+    await loadContracts();
+  } catch (e) {
+    const el = $("#c-err"); el.textContent = e.message; el.classList.add("visible");
+  }
+}
+window.saveContract = saveContract;
+
+window.toggleContractActive = async (id, active) => {
+  try {
+    await api(`/api/contracts/${id}`, { method: "PATCH", body: JSON.stringify({ is_active: active }) });
+    await loadContracts();
+  } catch (e) { alert("Ошибка: " + e.message); }
+};
+
+//=========================================================
+// ЗАЯВКИ
+//=========================================================
+let allRequests    = [];
+let currentRFilter = "all";
+const KIND_API = { impex: "import-export", work: "work", pass: "pass" };
+const KIND_RU  = { impex: "Ввоз/Вывоз",   work: "Работы",  pass: "Пропуск" };
+const WORK_RU  = { ac: "Кондиционер", electric: "Электрик", plumbing: "Сантехник", other: "Другое" };
+
+async function loadRequests() {
+  try {
+    const [impex, work, pass] = await Promise.all([
+      api("/api/requests/import-export"),
+      api("/api/requests/work"),
+      api("/api/requests/pass"),
+    ]);
+    allRequests = [
+      ...impex.map(r => ({ ...r, _kind: "impex" })),
+      ...work .map(r => ({ ...r, _kind: "work"  })),
+      ...pass .map(r => ({ ...r, _kind: "pass"  })),
+    ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    renderRequests();
+  } catch (e) {
+    $("#requests-list").innerHTML = `<div style="color:var(--rejected)">Ошибка: ${esc(e.message)}</div>`;
+  }
+}
+
+function renderRequests() {
+  const list = currentRFilter === "all"
+    ? allRequests
+    : allRequests.filter(r => r._kind === currentRFilter);
+
+  if (!list.length) {
+    $("#requests-list").innerHTML = '<div style="color:var(--muted);font-size:13px;">Заявок нет</div>';
+    return;
+  }
+
+  $("#requests-list").innerHTML = list.map(r => {
+    let details = "";
+    if (r._kind === "impex") {
+      details = `
+        <div><b>Направление:</b> <span>${r.direction === "inbound" ? "Ввоз" : "Вывоз"}</span></div>
+        <div><b>Автомобиль:</b> <span>${esc(r.car_info)}</span></div>
+        <div><b>Плановая дата:</b> <span>${fmtDate(r.planned_date)}</span></div>
+        <div><b>Ответственный:</b> <span>${esc(r.responsible_name)}${r.responsible_phone ? ` (${esc(r.responsible_phone)})` : ""}</span></div>
+        <div><b>Груз:</b> <span>${esc(r.cargo)}</span></div>`;
+    } else if (r._kind === "work") {
+      details = `
+        <div><b>Тип работ:</b> <span>${WORK_RU[r.work_type] || r.work_type}</span></div>
+        <div><b>Описание:</b> <span>${esc(r.description)}</span></div>
+        <div><b>Желаемая дата:</b> <span>${r.preferred_date ? fmtDate(r.preferred_date) : "—"}</span></div>`;
+    } else if (r._kind === "pass") {
+      details = `
+        <div><b>Заявитель:</b> <span>${esc(r.applicant_name)}</span></div>
+        <div><b>Торговая точка:</b> <span>${esc(r.outlet || "—")}</span></div>
+        <div><b>Сотрудник:</b> <span>${esc(r.employee_full_name)}, тел. ${esc(r.employee_phone)}</span></div>
+        ${r.rendered_text ? `<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:12px;color:var(--accent);">Текст заявления</summary><pre style="background:var(--bg);padding:10px;border-radius:8px;font-size:11px;white-space:pre-wrap;margin-top:6px;">${esc(r.rendered_text)}</pre></details>` : ""}`;
+    }
+
+    const btns = [];
+    if (r.status !== "in_progress" && r.status !== "done" && r.status !== "rejected")
+      btns.push(`<button class="btn btn-sm btn-progress" onclick="changeStatus('${r._kind}',${r.id},'in_progress')">Принять в работу</button>`);
+    if (r.status !== "done" && r.status !== "rejected")
+      btns.push(`<button class="btn btn-sm btn-done" onclick="changeStatus('${r._kind}',${r.id},'done')">Выполнено</button>`);
+    if (r.status !== "rejected" && r.status !== "done")
+      btns.push(`<button class="btn btn-sm btn-reject" onclick="changeStatus('${r._kind}',${r.id},'rejected')">Отклонить</button>`);
+
+    return `
+    <div class="req-card">
+      <div class="req-card-header">
+        <div>
+          <div class="req-id">#${r.id} &mdash; ${KIND_RU[r._kind]}</div>
+          <div class="req-date">${fmtDate(r.created_at)}</div>
+        </div>
+        ${statusBadge(r.status)}
+      </div>
+      <div class="req-details">${details}</div>
+      ${btns.length ? `<div class="req-actions">${btns.join("")}</div>` : ""}
+    </div>`;
+  }).join("");
+}
+
+window.changeStatus = async (kind, id, status) => {
+  const path = KIND_API[kind];
+  if (!path) return;
+  try {
+    await api(`/api/requests/${path}/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+    await loadRequests();
+    if (currentPage === "dashboard") await loadDashboard();
+  } catch (e) { alert("Ошибка: " + e.message); }
+};
+
+$$(".filter-tab").forEach(btn =>
+  btn.addEventListener("click", () => {
+    currentRFilter = btn.dataset.rfilter;
+    $$(".filter-tab").forEach(b => b.classList.toggle("active", b.dataset.rfilter === currentRFilter));
+    renderRequests();
+  })
+);
+
+//=========================================================
+// СООБЩЕНИЯ
+//=========================================================
+async function loadMessages() {
+  try {
+    const rows = await api("/api/messages");
+    if (!rows.length) {
+      $("#messages-list").innerHTML = '<div style="color:var(--muted);font-size:13px;">Сообщений нет</div>';
+      return;
+    }
+    const sorted = [...rows].sort((a,b) => new Date(b.created_at)-new Date(a.created_at));
+    $("#messages-list").innerHTML = sorted.map(m => `
+      <div class="msg-card${m.is_handled ? " handled" : ""}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+          <div>
+            <div style="font-weight:700;font-size:14px;">#${m.id} · арендатор ${m.tenant_id}</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">${fmtDate(m.created_at)}</div>
+          </div>
+          ${m.is_handled
+            ? `<span class="badge badge-handled">Обработано</span>`
+            : `<button class="btn btn-primary btn-sm" onclick="markHandled(${m.id})">Отметить обработанным</button>`}
+        </div>
+        <pre style="font-size:13px;white-space:pre-wrap;font-family:inherit;color:var(--text);">${esc(m.text)}</pre>
+      </div>`).join("");
+  } catch (e) {
+    $("#messages-list").innerHTML = `<div style="color:var(--rejected)">Ошибка: ${esc(e.message)}</div>`;
+  }
+}
+
+window.markHandled = async (id) => {
+  try {
+    await api(`/api/messages/${id}/handled`, { method: "POST" });
+    await loadMessages();
+    if (currentPage === "dashboard") await loadDashboard();
+  } catch (e) { alert("Ошибка: " + e.message); }
+};
+
+//=========================================================
+// НАСТРОЙКИ / СИСТЕМА
+//=========================================================
+async function loadSettings() {
+  try {
+    const state = await api("/api/system/state");
+    const badge = $("#sys-badge");
+    const info  = $("#sys-pause-info");
+    if (state.mode === "normal") {
+      badge.className = "sys-badge sys-normal";
+      badge.textContent = "Нормальный режим";
+      info.style.display = "none";
+    } else {
+      badge.className = "sys-badge sys-paused";
+      badge.textContent = "На паузе";
+      info.style.display = "";
+      let txt = "";
+      if (state.pause_reason) txt += `Причина: ${esc(state.pause_reason)}`;
+      if (state.resume_after) txt += (txt ? " · " : "") + `Возобновить: ${fmtDate(state.resume_after)}`;
+      info.innerHTML = txt;
+    }
+  } catch (e) { console.error("loadSettings:", e); }
+}
+
+window.setSysMode = async (mode) => {
+  try {
+    const body = { mode };
+    if (mode === "paused") {
+      const reason = $("#pause-reason").value.trim();
+      const until  = $("#pause-until").value;
+      if (reason) body.pause_reason = reason;
+      if (until)  body.resume_after = new Date(until).toISOString();
+    }
+    await api("/api/system/state", { method: "PATCH", body: JSON.stringify(body) });
+    closePauseDialog();
+    await loadSettings();
+  } catch (e) { alert("Ошибка: " + e.message); }
+};
+
+window.openPauseDialog  = () => $("#pause-dialog").classList.remove("hidden");
+window.closePauseDialog = () => {
+  $("#pause-dialog").classList.add("hidden");
+  $("#pause-reason").value = "";
+  $("#pause-until").value  = "";
+};
+
+//=========================================================
+// INIT
+//=========================================================
+(async () => {
+  if (await tryUseSavedToken()) {
+    showApp();
+  } else {
+    await bootstrap();
+  }
+})();
+</script>
+</body>
+</html>

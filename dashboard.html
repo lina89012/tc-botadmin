@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Панель администратора УК ТЦ</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; font-size: 14px; background: #f0e8df; color: #2c2c2c; height: 100vh; display: flex; flex-direction: column; }
+    header { background: #fff; border-bottom: 1px solid #d4c8bc; padding: 0 24px; height: 44px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    header .title { font-size: 15px; font-weight: bold; color: #333; }
+    header .logout { font-size: 13px; color: #666; cursor: pointer; text-decoration: none; }
+    header .logout:hover { color: #c0392b; }
+    .layout { display: flex; flex: 1; overflow: hidden; }
+    nav { width: 160px; background: #e8ddd4; border-right: 1px solid #d4c8bc; flex-shrink: 0; padding-top: 8px; }
+    nav a { display: block; padding: 10px 20px; color: #333; text-decoration: none; font-size: 14px; cursor: pointer; border-left: 3px solid transparent; transition: background 0.15s; }
+    nav a:hover { background: #ddd4c8; }
+    nav a.active { background: #fff; border-left-color: #8b6f5e; font-weight: bold; color: #1a1a1a; }
+    main { flex: 1; padding: 28px 32px; overflow-y: auto; background: #f0e8df; }
+    .page { display: none; }
+    .page.active { display: block; }
+    h2 { font-size: 20px; font-weight: bold; margin-bottom: 20px; color: #1a1a1a; }
+    .stats { display: flex; gap: 16px; margin-bottom: 32px; flex-wrap: wrap; }
+    .stat-card { background: #fff; border: 1px solid #d4c8bc; border-radius: 4px; padding: 16px 20px; min-width: 140px; flex: 1; text-align: center; }
+    .stat-card .label { font-size: 12px; color: #777; margin-bottom: 8px; line-height: 1.3; }
+    .stat-card .value { font-size: 26px; font-weight: bold; color: #2c2c2c; }
+    .stat-card.warn .value { color: #c0392b; }
+    .stat-card.ok   .value { color: #27ae60; }
+    .section-title { font-size: 15px; font-weight: bold; margin-bottom: 12px; color: #1a1a1a; }
+    .table-wrap { background: #fff; border: 1px solid #d4c8bc; border-radius: 4px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead tr { background: #f7f2ee; }
+    th { padding: 10px 14px; text-align: left; font-weight: bold; color: #555; border-bottom: 1px solid #d4c8bc; white-space: nowrap; }
+    td { padding: 9px 14px; border-bottom: 1px solid #ede7e0; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #faf6f2; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; white-space: nowrap; }
+    .badge-new           { background: #d6eaf8; color: #1a5276; }
+    .badge-auto_accepted { background: #d5f5e3; color: #1e8449; }
+    .badge-awaiting      { background: #fef9e7; color: #9a7d0a; }
+    .badge-accepted      { background: #d5f5e3; color: #1e8449; }
+    .badge-tech_accepted { background: #d1f0e0; color: #1a7a40; }
+    .badge-in_progress   { background: #d6eaf8; color: #1f618d; }
+    .badge-done          { background: #eaecee; color: #555; }
+    .badge-rejected      { background: #fadbd8; color: #922b21; }
+    .badge-cancelled     { background: #f2f3f4; color: #888; }
+    .sla-ok   { color: #27ae60; font-weight: bold; }
+    .sla-warn { color: #c0392b; font-weight: bold; }
+    .filters { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .filters select, .filters input { padding: 6px 10px; border: 1px solid #c8bdb5; border-radius: 3px; font-size: 13px; background: #fff; color: #333; }
+    .btn { padding: 6px 16px; border: none; border-radius: 3px; font-size: 13px; cursor: pointer; background: #8b6f5e; color: #fff; }
+    .btn:hover { background: #7a6050; }
+    .btn-outline { background: transparent; border: 1px solid #8b6f5e; color: #8b6f5e; }
+    .btn-outline:hover { background: #f5ede8; }
+    .stub { background: #fff; border: 1px solid #d4c8bc; border-radius: 4px; padding: 48px; text-align: center; color: #aaa; }
+    .stub strong { display: block; font-size: 16px; margin-bottom: 6px; color: #888; }
+    .settings-box { background: #fff; border: 1px solid #d4c8bc; border-radius: 4px; padding: 24px; max-width: 480px; }
+    .settings-box .row { margin-bottom: 20px; }
+    .settings-box .row:last-child { margin-bottom: 0; }
+    .settings-box .row-title { font-weight: bold; margin-bottom: 8px; }
+    .settings-box .row-sub { font-size: 13px; color: #777; }
+    .mode-row { display: flex; gap: 10px; align-items: center; }
+    .mode-info { font-size: 13px; color: #555; }
+    .export-bar { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .btn-excel { background: #1E7A3E; color: #fff; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-excel:hover { background: #165c2e; }
+    .empty-state { text-align: center; color: #aaa; padding: 32px; font-size: 13px; }
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .page-header h2 { margin-bottom: 0; }
+    .contract-form-box { background: #fff; border: 1px solid #d4c8bc; border-radius: 4px; padding: 20px; margin-bottom: 18px; display: none; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-group label { display: block; font-size: 12px; color: #7a6558; margin-bottom: 4px; font-weight: 500; }
+    .form-group input, .form-group select { width: 100%; padding: 7px 10px; border: 1px solid #c8bdb5; border-radius: 3px; font-size: 13px; }
+    .form-check { display: flex; align-items: center; gap: 8px; padding-top: 18px; }
+    .form-check input { width: 15px; height: 15px; accent-color: #8b6f5e; }
+    .form-error { color: #c0392b; font-size: 12px; margin-top: 8px; display: none; }
+    .form-footer { display: flex; gap: 10px; margin-top: 16px; }
+    .btn-sm { padding: 3px 10px; font-size: 12px; }
+    .btn-del-req { background: transparent; border: none; color: #c0392b; font-size: 15px; cursor: pointer; padding: 2px 6px; border-radius: 3px; line-height: 1; }
+    .btn-del-req:hover { background: #fadbd8; }
+
+    /* --- Модальное окно добавления заявки --- */
+    #req-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 8000; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 40px 16px; }
+    #req-modal-overlay.hidden { display: none; }
+    .req-modal { background: #fff; border-radius: 6px; padding: 28px 32px; width: 100%; max-width: 600px; box-shadow: 0 8px 32px rgba(0,0,0,.18); }
+    .req-modal h3 { font-size: 16px; font-weight: bold; margin-bottom: 20px; color: #1a1a1a; }
+    .req-modal .form-section { display: none; }
+    .req-modal .form-section.active { display: block; }
+    .req-modal .section-sep { border: none; border-top: 1px solid #e8ddd7; margin: 16px 0; }
+
+    /* --- Login overlay --- */
+    #login-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+    #login-overlay.hidden { display: none; }
+    .login-box { background: #fff; border-radius: 6px; padding: 36px 40px; width: 340px; box-shadow: 0 8px 32px rgba(0,0,0,.18); }
+    .login-box h3 { font-size: 17px; font-weight: bold; margin-bottom: 24px; color: #1a1a1a; text-align: center; }
+    .login-box label { display: block; font-size: 12px; color: #7a6558; margin-bottom: 4px; font-weight: 500; }
+    .login-box input { width: 100%; padding: 8px 10px; border: 1px solid #c8bdb5; border-radius: 3px; font-size: 14px; margin-bottom: 14px; }
+    .login-box .err { color: #c0392b; font-size: 12px; margin-bottom: 10px; display: none; }
+    .login-box .btn { width: 100%; padding: 9px; font-size: 14px; }
+
+    /* Панель сообщений */
+    #msg-panel { position:fixed; top:0; right:-480px; width:480px; height:100vh; background:#fff; box-shadow:-4px 0 20px rgba(0,0,0,0.15); z-index:1000; transition:right 0.3s ease; display:flex; flex-direction:column; }
+    #msg-panel.open { right:0; }
+    #msg-panel-header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid #d4c8bc; background:#f0e8df; flex-shrink:0; }
+    #msg-panel-header h3 { margin:0; font-size:16px; color:#1a1a1a; }
+    #msg-panel-close { background:none; border:none; font-size:20px; cursor:pointer; color:#666; padding:0 4px; line-height:1; }
+    #msg-panel-close:hover { color:#333; }
+    #msg-panel-body { flex:1; overflow-y:auto; padding:16px; }
+    #msg-panel-body table { width:100%; border-collapse:collapse; font-size:13px; }
+    #msg-panel-body th { padding:8px 10px; text-align:left; font-weight:bold; color:#555; border-bottom:1px solid #d4c8bc; white-space:nowrap; }
+    #msg-panel-body td { padding:9px 10px; border-bottom:1px solid #ece6e0; vertical-align:top; }
+    #msg-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.25); z-index:999; }
+    #msg-overlay.open { display:block; }
+  </style>
+</head>
+<body>
+
+<!-- МОДАЛЬНОЕ ОКНО: ДОБАВЛЕНИЕ ЗАЯВКИ ЗАДНИМ ЧИСЛОМ -->
+<div id="req-modal-overlay" class="hidden">
+  <div class="req-modal">
+    <h3>Добавить заявку</h3>
+
+    <!-- Тип заявки -->
+    <div class="form-grid" style="grid-template-columns:1fr 1fr;margin-bottom:14px;">
+      <div class="form-group">
+        <label>Тип заявки *</label>
+        <select id="rm-type" onchange="rmToggleType()">
+          <option value="impex">Ввоз / Вывоз</option>
+          <option value="work">Технические работы / Наряд-допуск</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Договор аренды *</label>
+        <select id="rm-contract"></select>
+      </div>
+    </div>
+
+    <div class="form-grid" style="grid-template-columns:1fr 1fr;margin-bottom:14px;">
+      <div class="form-group">
+        <label>Дата создания (задним числом)</label>
+        <input type="datetime-local" id="rm-created-at" />
+      </div>
+      <div class="form-group">
+        <label>Статус заявки</label>
+        <select id="rm-status">
+          <option value="new">Новая</option>
+          <option value="accepted">Принята</option>
+          <option value="in_progress">В работе</option>
+          <option value="done">Выполнена</option>
+          <option value="rejected">Отклонена</option>
+        </select>
+      </div>
+    </div>
+
+    <hr class="section-sep" />
+
+    <!-- ===== СЕКЦИЯ: ВВОЗ/ВЫВОЗ ===== -->
+    <div class="form-section active" id="rm-sec-impex">
+      <div class="form-grid" style="margin-bottom:14px;">
+        <div class="form-group">
+          <label>Направление *</label>
+          <select id="rm-direction">
+            <option value="inbound">Ввоз</option>
+            <option value="outbound">Вывоз</option>
+            <option value="both">Ввоз и вывоз</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Проход / ворота *</label>
+          <select id="rm-gate">
+            <option value="dock1">Дебаркадер 1</option>
+            <option value="dock2">Дебаркадер 2</option>
+            <option value="stairs1">Лестница 1</option>
+            <option value="stairs2">Лестница 2</option>
+            <option value="stairs3">Лестница 3</option>
+            <option value="stairs4">Лестница 4</option>
+            <option value="stairs5">Лестница 5</option>
+            <option value="freight_elevator1">Грузовой лифт 1</option>
+            <option value="freight_elevator2">Грузовой лифт 2</option>
+            <option value="freight_elevator3">Грузовой лифт 3</option>
+            <option value="freight_elevator4">Грузовой лифт 4</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid" style="margin-bottom:14px;">
+        <div class="form-group">
+          <label>Дата и время начала *</label>
+          <input type="datetime-local" id="rm-planned-date" />
+        </div>
+        <div class="form-group">
+          <label>Дата и время конца окна</label>
+          <input type="datetime-local" id="rm-planned-date-end" />
+        </div>
+      </div>
+      <div class="form-grid" style="margin-bottom:14px;">
+        <div class="form-group">
+          <label>Автомобиль (марка и гос. номер) *</label>
+          <input type="text" id="rm-car-info" placeholder="Газель А123БВ77" />
+        </div>
+        <div class="form-group">
+          <label>Срок действия (дней)</label>
+          <input type="number" id="rm-valid-days" value="1" min="1" max="30" />
+        </div>
+      </div>
+      <div class="form-grid" style="margin-bottom:14px;">
+        <div class="form-group">
+          <label>Ответственное лицо (ФИО) *</label>
+          <input type="text" id="rm-resp-name" placeholder="Иванов Иван Иванович" />
+        </div>
+        <div class="form-group">
+          <label>Телефон ответственного *</label>
+          <input type="text" id="rm-resp-phone" placeholder="+7 900 123-45-67" />
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:14px;">
+        <label>Описание груза *</label>
+        <input type="text" id="rm-cargo" placeholder="3 поддона с фруктами" />
+      </div>
+    </div>
+
+    <!-- ===== СЕКЦИЯ: ТЕХНИЧЕСКИЕ РАБОТЫ ===== -->
+    <div class="form-section" id="rm-sec-work">
+      <div class="form-grid" style="margin-bottom:14px;">
+        <div class="form-group">
+          <label>Категория работ</label>
+          <select id="rm-work-category">
+            <option value="technical">Техническая неисправность</option>
+            <option value="repair_construction">Ремонтно-монтажные работы</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Желаемая дата</label>
+          <input type="datetime-local" id="rm-preferred-date" />
+        </div>
+      </div>
+      <div class="form-grid" style="margin-bottom:14px;">
+        <div class="form-group">
+          <label>Время начала работ (ЧЧ:ММ)</label>
+          <input type="time" id="rm-work-time-from" />
+        </div>
+        <div class="form-group">
+          <label>Время окончания работ (ЧЧ:ММ)</label>
+          <input type="time" id="rm-work-time-to" />
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:14px;">
+        <label>Описание работ *</label>
+        <textarea id="rm-description" rows="3" style="width:100%;padding:7px 10px;border:1px solid #c8bdb5;border-radius:3px;font-size:13px;resize:vertical;" placeholder="Опишите проблему или характер работ"></textarea>
+      </div>
+    </div>
+
+    <div class="form-error" id="rm-error"></div>
+    <div class="form-footer">
+      <button class="btn" onclick="submitReqModal()">Сохранить</button>
+      <button class="btn btn-outline" onclick="closeReqModal()">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOGIN OVERLAY -->
+<div id="login-overlay">
+  <div class="login-box">
+    <h3>Вход в панель администратора</h3>
+    <label>Логин</label>
+    <input type="text" id="li-login" value="admin" />
+    <label>Пароль</label>
+    <input type="password" id="li-pass" value="" onkeydown="if(event.key==='Enter')doLogin()" />
+    <div class="err" id="li-err"></div>
+    <button class="btn" onclick="doLogin()">Войти</button>
+  </div>
+</div>
+
+<header>
+  <span class="title">Панель администратора УК ТЦ</span>
+  <a class="logout" onclick="doLogout()">[&nbsp;выйти&nbsp;]</a>
+</header>
+
+<div class="layout">
+  <nav>
+    <a href="#" class="active" data-page="dashboard">Главная</a>
+    <a href="#" data-page="requests">Заявки</a>
+    <a href="#" data-page="contracts">Договоры</a>
+    <a href="#" data-page="messages">Сообщения</a>
+    <a href="#" data-page="settings">Настройки</a>
+  </nav>
+
+  <main>
+
+    <!-- ДАШБОРД -->
+    <div class="page active" id="page-dashboard">
+      <h2>Сводка за сегодня</h2>
+      <div class="stats">
+        <div class="stat-card warn"><div class="label">Активных<br>заявок</div><div class="value" id="stat-active">0</div></div>
+        <div class="stat-card"><div class="label">Новых за сутки</div><div class="value" id="stat-new-today">0</div></div>
+        <div class="stat-card ok"><div class="label">Выполнено (месяц)</div><div class="value" id="stat-done">0</div></div>
+        <div class="stat-card"><div class="label">Договоров<br>аренды</div><div class="value" id="stat-contracts">0</div></div>
+      </div>
+      <div class="section-title">Последние заявки</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>№</th><th>Создана</th><th>Арендатор</th><th>Тип</th><th>Ответственный</th><th>Статус</th></tr>
+          </thead>
+          <tbody id="dash-req-tbody">
+            <tr><td colspan="6" class="empty-state">Данные загружаются из системы при подключении к API</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ЗАЯВКИ -->
+    <div class="page" id="page-requests">
+      <h2>Заявки</h2>
+
+      <!-- Панель экспорта -->
+      <div class="export-bar">
+        <span style="font-size:13px;color:#555;font-weight:bold;">Выгрузить отчёт:</span>
+        <a href="Отчёт_Технические_заявки.xlsx" download class="btn btn-excel">
+          📊 Технические заявки (.xlsx)
+        </a>
+        <a href="Отчёт_Ввоз_Вывоз.xlsx" download class="btn btn-excel">
+          📊 Ввоз / Вывоз (.xlsx)
+        </a>
+      </div>
+
+      <div class="filters">
+        <select id="req-filter-type">
+          <option value="">Все типы</option>
+          <option value="ТР">ТР — Технические работы</option>
+          <option value="ВВ">ВВ — Ввоз/вывоз</option>
+          <option value="Пропуск">Пропуск</option>
+        </select>
+        <select id="req-filter-status">
+          <option value="">Все статусы</option>
+          <option>Новая</option>
+          <option>В работе</option>
+          <option>Принята</option>
+          <option>Выполнена</option>
+          <option>Отклонена</option>
+        </select>
+        <button class="btn btn-outline" onclick="resetReqFilter()">Сброс</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>№</th><th>Создана</th><th>Арендатор</th><th>Тип</th><th>Описание</th><th>Исполнитель</th><th>Статус</th><th>Дата/время</th><th></th></tr>
+          </thead>
+          <tbody id="req-tbody">
+            <tr><td colspan="9" class="empty-state">Данные загружаются из системы при подключении к API</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ДОГОВОРЫ -->
+    <div class="page" id="page-contracts">
+      <div class="page-header">
+        <h2>Договоры аренды</h2>
+        <button class="btn" onclick="openContractForm()">+ Добавить договор</button>
+      </div>
+
+      <div class="contract-form-box" id="contract-form-box">
+        <div style="font-size:15px;font-weight:bold;margin-bottom:16px;" id="cf-form-title">Новый договор аренды</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Номер договора *</label>
+            <input id="cf-number" type="text" placeholder="например А-010/2025" />
+          </div>
+          <div class="form-group">
+            <label>Арендатор *</label>
+            <input id="cf-tenant" type="text" placeholder="ИП Иванов И.И. / ООО «Название»" />
+          </div>
+          <div class="form-group">
+            <label>Торговая точка</label>
+            <input id="cf-outlet" type="text" placeholder="2 этаж, ТТ № 34" />
+          </div>
+          <div class="form-group">
+            <label>Телефон</label>
+            <input id="cf-phone" type="text" placeholder="+7 900 000-00-00" />
+          </div>
+          <div class="form-group">
+            <label>Категория ТТ</label>
+            <select id="cf-category">
+              <option value="regular">Рядовой</option>
+              <option value="anchor">Якорный</option>
+              <option value="mini_anchor">Мини-якорь</option>
+              <option value="island">Островной</option>
+              <option value="food">Питание</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Площадь, м²</label>
+            <input id="cf-area" type="number" placeholder="120" />
+          </div>
+          <div class="form-check">
+            <input type="checkbox" id="cf-tech" />
+            <label for="cf-tech" style="font-size:13px;cursor:pointer;">Тех. обслуживание включено</label>
+          </div>
+          <div class="form-check">
+            <input type="checkbox" id="cf-anytime" />
+            <label for="cf-anytime" style="font-size:13px;cursor:pointer;">Ввоз/вывоз в любое время</label>
+          </div>
+        </div>
+        <div class="form-error" id="cf-error"></div>
+        <div class="form-footer">
+          <button class="btn" onclick="submitContract()">Сохранить</button>
+          <button class="btn btn-outline" onclick="closeContractForm()">Отмена</button>
+        </div>
+      </div>
+
+      <div class="filters">
+        <input type="text" id="contract-search" placeholder="Поиск по номеру или арендатору..." style="min-width:240px;" />
+        <select id="contract-filter-cat">
+          <option value="">Все категории</option>
+          <option>Рядовой</option><option>Якорный</option>
+          <option>Мини-якорь</option><option>Островной</option><option>Питание</option>
+        </select>
+        <button class="btn" onclick="filterContracts()">Найти</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Номер</th><th>Арендатор</th><th>Торговая точка</th><th>Категория</th><th>Площадь, м²</th><th>Тех. обслуживание</th><th>Ввоз в любое время</th><th>Статус</th><th>Действия</th></tr>
+          </thead>
+          <tbody id="contracts-tbody">
+            <tr><td colspan="9" class="empty-state">Загрузка договоров...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- СООБЩЕНИЯ -->
+    <div class="page" id="page-messages">
+      <h2>Сообщения</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>№</th><th>Дата</th><th>Арендатор</th><th>Сообщение</th><th>Статус</th><th></th></tr>
+          </thead>
+          <tbody id="msg-tbody">
+            <tr><td colspan="6" class="empty-state">Данные загружаются из системы при подключении к API</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- НАСТРОЙКИ -->
+    <div class="page" id="page-settings">
+      <h2>Настройки</h2>
+      <div class="table-wrap" style="padding: 24px; display: block;">
+
+        <div style="margin-bottom:24px;">
+          <div style="font-weight:bold;font-size:14px;margin-bottom:10px;">Режим работы бота</div>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <button class="btn" onclick="setMode('normal')">Нормальный</button>
+            <button class="btn btn-outline" onclick="setMode('paused')">Пауза</button>
+            <span style="font-size:13px;color:#555;" id="mode-label">Текущий режим: <b>Нормальный</b></span>
+          </div>
+        </div>
+
+        <div style="border-top:1px solid #ede7e0;padding-top:20px;margin-bottom:24px;">
+          <div style="font-weight:bold;font-size:14px;margin-bottom:12px;">База данных</div>
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <tbody>
+              <tr style="border-bottom:1px solid #ede7e0;">
+                <td style="padding:8px 12px;color:#777;width:200px;">Тип СУБД</td>
+                <td style="padding:8px 12px;font-weight:500;">SQLite 3</td>
+              </tr>
+              <tr style="border-bottom:1px solid #ede7e0;">
+                <td style="padding:8px 12px;color:#777;">Файл базы данных</td>
+                <td style="padding:8px 12px;font-family:monospace;font-size:12px;">rental_bot.db</td>
+              </tr>
+              <tr style="border-bottom:1px solid #ede7e0;">
+                <td style="padding:8px 12px;color:#777;">Расположение</td>
+                <td style="padding:8px 12px;font-family:monospace;font-size:12px;">C:\Users\alina\rental_chatbot\</td>
+              </tr>
+              <tr style="border-bottom:1px solid #ede7e0;">
+                <td style="padding:8px 12px;color:#777;">Строка подключения</td>
+                <td style="padding:8px 12px;font-family:monospace;font-size:12px;">sqlite:///./rental_bot.db</td>
+              </tr>
+              <tr style="border-bottom:1px solid #ede7e0;">
+                <td style="padding:8px 12px;color:#777;">Статус</td>
+                <td style="padding:8px 12px;"><span class="badge badge-accepted">Подключена</span></td>
+              </tr>
+              <tr style="border-bottom:1px solid #ede7e0;">
+                <td style="padding:8px 12px;color:#777;">Договоров в БД</td>
+                <td style="padding:8px 12px;" id="db-contracts-count">14</td>
+              </tr>
+              <tr style="border-bottom:1px solid #ede7e0;">
+                <td style="padding:8px 12px;color:#777;">Заявок в БД</td>
+                <td style="padding:8px 12px;" id="db-requests-count">15</td>
+              </tr>
+              <tr>
+                <td style="padding:8px 12px;color:#777;">Сообщений в БД</td>
+                <td style="padding:8px 12px;" id="db-messages-count">5</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="border-top:1px solid #ede7e0;padding-top:20px;margin-bottom:24px;">
+          <div style="font-weight:bold;font-size:14px;margin-bottom:8px;">Контакт администратора</div>
+          <div style="font-size:13px;color:#777;">Тел.: +7 (___) ___-__-__, e-mail: admin@example.com</div>
+        </div>
+
+        <div style="border-top:1px solid #ede7e0;padding-top:20px;">
+          <div style="font-weight:bold;font-size:14px;margin-bottom:8px;">Демонстрационные данные</div>
+          <div style="font-size:13px;color:#777;margin-bottom:12px;">Заполняет таблицы заявок, договоров и сообщений тестовыми записями — удобно для проверки интерфейса без подключения к серверу.</div>
+          <button class="btn" onclick="loadDemoData()">Загрузить демо-данные</button>
+          <button class="btn btn-outline" style="margin-left:8px;" onclick="clearDemoData()">Очистить</button>
+          <div id="demo-status" style="font-size:12px;color:#27ae60;margin-top:8px;display:none;">Демо-данные загружены</div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ============================================================
+// CONFIG & STATE
+// ============================================================
+var API_BASE = 'http://localhost:8000';
+var _token   = null;
+
+// При загрузке показываем форму входа
+window.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('login-overlay').classList.remove('hidden');
+});
+var _editRow = null;
+var _editId  = null;
+
+var CAT_LABELS = { regular:'Рядовой', anchor:'Якорный', mini_anchor:'Мини-якорь', island:'Островной', food:'Питание' };
+var CAT_KEYS   = { 'Рядовой':'regular', 'Якорный':'anchor', 'Мини-якорь':'mini_anchor', 'Островной':'island', 'Питание':'food' };
+
+// ============================================================
+// AUTH
+// ============================================================
+function doLogin() {
+  var login = document.getElementById('li-login').value.trim();
+  var pass  = document.getElementById('li-pass').value;
+  var errEl = document.getElementById('li-err');
+  errEl.style.display = 'none';
+  var body = new URLSearchParams();
+  body.append('username', login);
+  body.append('password', pass);
+  fetch(API_BASE + '/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString()
+  })
+  .then(function(r) {
+    if (!r.ok) throw new Error('Неверный логин или пароль');
+    return r.json();
+  })
+  .then(function(data) {
+    _token = data.access_token;
+    document.getElementById('login-overlay').classList.add('hidden');
+    loadContracts();
+    loadRequests();
+  })
+  .catch(function(err) {
+    errEl.textContent = err.message;
+    errEl.style.display = 'block';
+  });
+}
+
+function doLogout() {
+  _token = null;
+  document.getElementById('contracts-tbody').innerHTML =
+    '<tr><td colspan="9" class="empty-state">Загрузка договоров...</td></tr>';
+  document.getElementById('req-tbody').innerHTML =
+    '<tr><td colspan="8" class="empty-state">Загрузка заявок...</td></tr>';
+  document.getElementById('dash-req-tbody').innerHTML =
+    '<tr><td colspan="6" class="empty-state">Данные загружаются из системы при подключении к API</td></tr>';
+  document.getElementById('stat-contracts').textContent = '0';
+  document.getElementById('stat-active').textContent = '0';
+  document.getElementById('stat-done').textContent = '0';
+  var sn=document.getElementById('stat-new-today'); if(sn) sn.textContent='0';
+  document.getElementById('login-overlay').classList.remove('hidden');
+  document.getElementById('li-pass').value = '';
+}
+
+function authHeaders() {
+  return { 'Authorization': 'Bearer ' + _token, 'Content-Type': 'application/json' };
+}
+
+// ============================================================
+// CONTRACTS — LOAD
+// ============================================================
+function loadContracts() {
+  fetch(API_BASE + '/api/contracts', { headers: { 'Authorization': 'Bearer ' + _token } })
+  .then(function(r) {
+    if (r.status === 401) { doLogout(); return null; }
+    return r.json();
+  })
+  .then(function(list) {
+    if (!list) return;
+    var tbody = document.getElementById('contracts-tbody');
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="9" class="empty-state">Договоры не найдены</td></tr>';
+      document.getElementById('stat-contracts').textContent = '0';
+      return;
+    }
+    tbody.innerHTML = '';
+    _contractsCache = list;
+    list.forEach(function(c) { tbody.appendChild(contractRow(c)); });
+    document.getElementById('stat-contracts').textContent = list.length;
+  })
+  .catch(function() {
+    document.getElementById('contracts-tbody').innerHTML =
+      '<tr><td colspan="9" class="empty-state" style="color:#c0392b">Ошибка загрузки — проверьте, запущен ли сервер (порт 8000)</td></tr>';
+  });
+}
+
+// ============================================================
+// REQUESTS — LOAD
+// ============================================================
+var WORK_TYPE_LABELS = {
+  work_ac: 'Кондиционирование', work_el: 'Электрика', work_pl: 'Сантехника',
+  elevator: 'Лифт', repair_construction: 'Ремонт/стройка'
+};
+var STATUS_LABELS = {
+  new: 'Новая', auto_accepted: 'Авто принята', awaiting: 'Ожидает принятия',
+  accepted: 'Принята', tech_accepted: 'Тех. принята',
+  in_progress: 'В работе', done: 'Выполнено', rejected: 'Отклонено', cancelled: 'Отменена'
+};
+var STATUS_BADGE = {
+  new: 'badge-new', auto_accepted: 'badge-auto_accepted', awaiting: 'badge-awaiting',
+  accepted: 'badge-accepted', tech_accepted: 'badge-tech_accepted',
+  in_progress: 'badge-in_progress', done: 'badge-done',
+  rejected: 'badge-rejected', cancelled: 'badge-cancelled'
+};
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  var d = new Date(iso);
+  return d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'});
+}
+
+function loadRequests() {
+  var auth = { 'Authorization': 'Bearer ' + _token };
+  Promise.all([
+    fetch(API_BASE + '/api/requests/work',          { headers: auth }).then(function(r){ return r.ok ? r.json() : []; }),
+    fetch(API_BASE + '/api/requests/import-export', { headers: auth }).then(function(r){ return r.ok ? r.json() : []; }),
+    fetch(API_BASE + '/api/requests/pass',          { headers: auth }).then(function(r){ return r.ok ? r.json() : []; })
+  ]).then(function(results) {
+    var work   = results[0] || [];
+    var impex  = results[1] || [];
+    var passes = results[2] || [];
+
+    // Унифицируем в один массив
+    var all = [];
+    work.forEach(function(r) {
+      all.push({
+        id: r.id, created_at: r.created_at, tenant_id: r.tenant_id,
+        type_label: 'ТР', subtype: WORK_TYPE_LABELS[r.work_type] || r.work_type,
+        description: r.description, specialist: workerLabel(r.work_type),
+        status: r.status, preferred_date: r.preferred_date
+      });
+    });
+    impex.forEach(function(r) {
+      all.push({
+        id: r.id, created_at: r.created_at, tenant_id: r.tenant_id,
+        type_label: 'ВВ', subtype: r.direction === 'inbound' ? 'Ввоз' : (r.direction === 'outbound' ? 'Вывоз' : 'Ввоз/вывоз'),
+        description: r.cargo + ' / ' + r.car_info,
+        specialist: r.responsible_name || '—',
+        status: r.status, preferred_date: r.planned_date
+      });
+    });
+    passes.forEach(function(r) {
+      all.push({
+        id: r.id, created_at: r.created_at, tenant_id: r.tenant_id,
+        type_label: 'Пропуск', subtype: '',
+        description: r.employee_full_name,
+        specialist: r.applicant_name || '—',
+        status: r.status, preferred_date: null
+      });
+    });
+
+    // Сортируем по дате (новые первые)
+    all.sort(function(a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+
+    // Таблица заявок
+    var tbody = document.getElementById('req-tbody');
+    if (!all.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Заявок пока нет</td></tr>';
+    } else {
+      tbody.innerHTML = '';
+      all.forEach(function(r, i) {
+        var badge = STATUS_BADGE[r.status] || 'badge-new';
+        var label = STATUS_LABELS[r.status] || r.status;
+        var tr = document.createElement('tr');
+        tr.dataset.type   = r.type_label;
+        tr.dataset.status = label;
+        tr.dataset.date   = r.created_at ? r.created_at.slice(0,10) : '';
+        tr.innerHTML =
+          '<td>' + (i+1) + '</td>' +
+          '<td>' + fmtDate(r.created_at) + '</td>' +
+          '<td>' + (r.contract_number || ('№' + r.tenant_id)) + '</td>' +
+          '<td>' + r.type_label + (r.subtype ? ': ' + r.subtype : '') + '</td>' +
+          '<td>' + esc(r.description) + '</td>' +
+          '<td>' + esc(r.specialist) + '</td>' +
+          '<td><span class="badge ' + badge + '">' + label + '</span></td>' +
+          '<td>' + (r.preferred_date ? fmtDate(r.preferred_date) : '—') + '</td>' +
+          '<td><button class="btn-del-req" onclick="deleteRequest(this)" ' +
+               'data-id="' + r.id + '" data-type="' + r.type_label + '">&#x2715;</button></td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Статистика
+    var now    = new Date();
+    var active = all.filter(function(r) { return ['new','auto_accepted','awaiting','accepted','tech_accepted','in_progress'].indexOf(r.status) >= 0; }).length;
+    var done   = all.filter(function(r) { return r.status === 'done'; }).length;
+    var newToday = all.filter(function(r) {
+      if (!r.created_at) return false;
+      var d = new Date(r.created_at);
+      return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth() && d.getDate()===now.getDate();
+    }).length;
+    document.getElementById('stat-active').textContent    = active;
+    document.getElementById('stat-done').textContent      = done;
+    var sn = document.getElementById('stat-new-today'); if(sn) sn.textContent = newToday;
+
+    // Дашборд — последние 10
+    var dashTbody = document.getElementById('dash-req-tbody');
+    var recent = all.slice(0, 10);
+    if (!recent.length) {
+      dashTbody.innerHTML = '<tr><td colspan="6" class="empty-state">Заявок пока нет</td></tr>';
+    } else {
+      dashTbody.innerHTML = '';
+      recent.forEach(function(r, i) {
+        var badge = STATUS_BADGE[r.status] || 'badge-new';
+        var label = STATUS_LABELS[r.status] || r.status;
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td>' + (i+1) + '</td>' +
+          '<td>' + fmtDate(r.created_at) + '</td>' +
+          '<td>' + (r.contract_number || ('№' + r.tenant_id)) + '</td>' +
+          '<td>' + r.type_label + (r.subtype ? ': ' + r.subtype : '') + '</td>' +
+          '<td>' + esc(r.specialist) + '</td>' +
+          '<td><span class="badge ' + badge + '">' + label + '</span></td>';
+        dashTbody.appendChild(tr);
+      });
+    }
+  }).catch(function() {
+    document.getElementById('req-tbody').innerHTML =
+      '<tr><td colspan="8" class="empty-state" style="color:#c0392b">Ошибка загрузки заявок</td></tr>';
+  });
+}
+
+function workerLabel(work_type) {
+  var m = { work_ac:'Ventilatsiya', work_el:'Elektrik', work_pl:'Santekhnik', elevator:'Liftyor', repair_construction:'Raznorabochiy' };
+  return m[work_type] || '—';
+}
+
+function contractRow(c) {
+  var tr = document.createElement('tr');
+  tr.dataset.id    = c.id;
+  tr.dataset.phone = c.phone || '';
+  tr.dataset.cat   = c.outlet_category || 'regular';
+  tr.innerHTML =
+    '<td>' + esc(c.number) + '</td>' +
+    '<td>' + esc(c.tenant_name) + '</td>' +
+    '<td>' + esc(c.outlet || '—') + '</td>' +
+    '<td>' + (CAT_LABELS[c.outlet_category] || c.outlet_category || '—') + '</td>' +
+    '<td>' + (c.area_sqm != null ? c.area_sqm : '—') + '</td>' +
+    '<td>' + (c.tech_service_included ? '✓' : '—') + '</td>' +
+    '<td>' + (c.can_load_anytime ? '✓' : '—') + '</td>' +
+    '<td><span class="badge ' + (c.is_active ? 'badge-accepted' : 'badge-cancelled') + '">' + (c.is_active ? 'Активен' : 'Неактивен') + '</span></td>' +
+    '<td><button class="btn btn-outline btn-sm" onclick="openEditForm(this)">Изменить</button></td>';
+  return tr;
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// CONTRACT FORM
+function openContractForm() {
+  _editRow = null; _editId = null;
+  document.getElementById('cf-form-title').textContent = 'Новый договор аренды';
+  document.getElementById('cf-number').disabled = false;
+  ['cf-number','cf-tenant','cf-outlet','cf-phone','cf-area'].forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('cf-category').value='regular';
+  document.getElementById('cf-tech').checked=false;
+  document.getElementById('cf-anytime').checked=false;
+  document.getElementById('cf-error').style.display='none';
+  var box=document.getElementById('contract-form-box');
+  box.style.display='block';
+  document.getElementById('cf-number').focus();
+  box.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function openEditForm(btn) {
+  var tr=btn.closest('tr'); _editRow=tr; _editId=parseInt(tr.dataset.id)||null;
+  var cells=tr.cells;
+  document.getElementById('cf-form-title').textContent='Редактирование договора';
+  document.getElementById('cf-number').value=cells[0].textContent.trim();
+  document.getElementById('cf-number').disabled=true;
+  document.getElementById('cf-tenant').value=cells[1].textContent.trim();
+  document.getElementById('cf-outlet').value=cells[2].textContent.trim()!=='—'?cells[2].textContent.trim():'';
+  document.getElementById('cf-phone').value=tr.dataset.phone||'';
+  document.getElementById('cf-area').value=cells[4].textContent.trim()!=='—'?cells[4].textContent.trim():'';
+  document.getElementById('cf-category').value=CAT_KEYS[cells[3].textContent.trim()]||tr.dataset.cat||'regular';
+  document.getElementById('cf-tech').checked=cells[5].textContent.trim()==='✓';
+  document.getElementById('cf-anytime').checked=cells[6].textContent.trim()==='✓';
+  document.getElementById('cf-error').style.display='none';
+  var box=document.getElementById('contract-form-box');
+  box.style.display='block';
+  box.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function closeContractForm() {
+  _editRow=null; _editId=null;
+  document.getElementById('contract-form-box').style.display='none';
+  document.getElementById('cf-number').disabled=false;
+  ['cf-number','cf-tenant','cf-outlet','cf-phone','cf-area'].forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('cf-tech').checked=false;
+  document.getElementById('cf-anytime').checked=false;
+  document.getElementById('cf-error').style.display='none';
+}
+
+
+// ============================================================
+// DEMO DATA
+// ============================================================
+var DEMO_REQUESTS = [
+  { type:'ВВ',  sub:'Ввоз',        created:'26.05.2026 09:14', tenant:'А-005/2025',  description:'Газель А452МН77, 2 паллета с одеждой',                                specialist:'Сидоров К.Н.',      status:'new',         date:'26.05.2026 22:00–23:30' },
+  { type:'ТР',  sub:'Тех. работы', created:'26.05.2026 08:47', tenant:'А-003/2025',  description:'Не работает кондиционер в торговом зале, секция B',                   specialist:'Иванов (вентил.)',  status:'in_progress', date:'26.05.2026 11:00' },
+  { type:'ВВ',  sub:'Ввоз',        created:'25.05.2026 22:31', tenant:'А-008/2025',  description:'ГАЗ-3302 О134КА77, сезонная коллекция 5 коробок',                     specialist:'Новикова О.И.',     status:'accepted',    date:'26.05.2026 23:00–01:00' },
+  { type:'ТР',  sub:'Тех. работы', created:'25.05.2026 18:05', tenant:'А-002/2024',  description:'Протечка трубы холодного водоснабжения в подсобном помещении',        specialist:'Петров (сантехн.)', status:'done',        date:'25.05.2026 19:00' },
+  { type:'Пропуск', sub:'',        created:'25.05.2026 14:22', tenant:'А-011/2025',  description:'Соколова Ирина Петровна',                                             specialist:'Громов А.В.',       status:'accepted',    date:'—' },
+  { type:'ТР',  sub:'Тех. работы', created:'25.05.2026 11:48', tenant:'А-006/2024',  description:'Не горит часть освещения над витриной, нужна замена ламп',            specialist:'—',                 status:'new',         date:'—' },
+  { type:'ВВ',  sub:'Ввоз',        created:'25.05.2026 07:30', tenant:'А-009/2025',  description:'Hyundai Porter Т089НК197, торговое оборудование 3 ед.',               specialist:'Кузнецов Р.О.',     status:'in_progress', date:'25.05.2026 22:30–00:00' },
+  { type:'ТР',  sub:'Тех. работы', created:'24.05.2026 16:20', tenant:'А-004/2024',  description:'Сломан замок на двери служебного входа (этаж 2)',                     specialist:'Фёдоров (слесарь)', status:'done',        date:'24.05.2026 17:30' },
+  { type:'ВВ',  sub:'Вывоз',       created:'24.05.2026 10:05', tenant:'А-012/2025',  description:'ГАЗель Next А891ОР77, строительный мусор после ремонта',              specialist:'Белов Д.С.',        status:'done',        date:'24.05.2026 23:00–23:45' },
+  { type:'ТР',  sub:'Тех. работы', created:'24.05.2026 09:18', tenant:'А-007/2024',  description:'Неисправна вытяжная вентиляция на кухне, сильный шум',               specialist:'Иванов С.П. (вентиляция)', status:'new', date:'25.05.2026 09:00' },
+  { type:'ВВ',  sub:'Ввоз',        created:'23.05.2026 21:44', tenant:'А-003/2025',  description:'Попытка ввоза в рабочее время без согласования',                      specialist:'Сорокин П.В.',      status:'rejected',    date:'24.05.2026 13:00' },
+  { type:'Пропуск', sub:'',        created:'23.05.2026 14:10', tenant:'А-008/2025',  description:'Романов Андрей Юрьевич',                                              specialist:'Новикова О.И.',     status:'accepted',    date:'—' },
+  { type:'ТР',  sub:'Тех. работы', created:'22.05.2026 12:30', tenant:'А-005/2025',  description:'Перегорел автомат в щитке, нет электричества в секции А',            specialist:'Иванов (электрик)', status:'done',        date:'22.05.2026 14:00' },
+  { type:'ВВ',  sub:'Ввоз/Вывоз',  created:'22.05.2026 06:55', tenant:'А-001/2024',  description:'Фура Volvo FH А001АА777, плановая поставка продуктов',               specialist:'Миронов В.Г.',      status:'done',        date:'22.05.2026 07:00–10:00' },
+  { type:'ТР',  sub:'Наряд-допуск',created:'21.05.2026 17:40', tenant:'А-002/2024',  description:'Монтаж новой витрины, сварочные работы (10:00–16:00)',               specialist:'Козлов (бригада)',  status:'accepted',    date:'28.05.2026 10:00–16:00' }
+];
+
+var DEMO_CONTRACTS = [
+  { number:'А-001/2024', name:'ООО «Ашан Ретейл»',   outlet:'1–2 этаж, 4500 м²',       cat:'Якорный',      area:'4500', tech:true,  anytime:true,  active:true  },
+  { number:'А-002/2024', name:'ООО «Орион Трейд»',   outlet:'1 этаж, ТТ №12',           cat:'Рядовой',      area:'85',   tech:true,  anytime:false, active:true  },
+  { number:'А-003/2025', name:'ООО «Стиль Групп»',   outlet:'2 этаж, ТТ №34',           cat:'Рядовой',      area:'120',  tech:false, anytime:false, active:true  },
+  { number:'А-004/2024', name:'ООО «Премиум Обувь»', outlet:'1 этаж, ТТ №7',            cat:'Рядовой',      area:'95',   tech:true,  anytime:false, active:true  },
+  { number:'А-005/2025', name:'ИП Сидоров К.Н.',     outlet:'2 этаж, остров №18',       cat:'Островной',    area:'18',   tech:false, anytime:false, active:true  },
+  { number:'А-006/2024', name:'ООО «Свет и Стиль»',  outlet:'3 этаж, ТТ №2',            cat:'Рядовой',      area:'65',   tech:true,  anytime:false, active:true  },
+  { number:'А-007/2024', name:'ООО «Кофе Плюс»',     outlet:'3 этаж, фудкорт',          cat:'Питание',      area:'40',   tech:true,  anytime:true,  active:true  },
+  { number:'А-008/2025', name:'ООО «Модный Дом»',    outlet:'2 этаж, ТТ №21',           cat:'Рядовой',      area:'140',  tech:false, anytime:false, active:true  },
+  { number:'А-009/2025', name:'ИП Кузнецов Р.О.',    outlet:'1 этаж, остров №5',        cat:'Островной',    area:'12',   tech:false, anytime:false, active:true  },
+  { number:'А-010/2024', name:'ООО «Детский Мир»',   outlet:'1 этаж, ТТ №3',            cat:'Мини-якорный', area:'650',  tech:true,  anytime:false, active:true  },
+  { number:'А-011/2025', name:'ИП Громов А.В.',       outlet:'3 этаж, ТТ №9',            cat:'Рядовой',      area:'55',   tech:false, anytime:false, active:true  },
+  { number:'А-012/2025', name:'ИП Белов Д.С.',        outlet:'2 этаж, остров №24',       cat:'Островной',    area:'9',    tech:false, anytime:false, active:true  },
+  { number:'А-013/2023', name:'ООО «Элегант»',        outlet:'—',                        cat:'Рядовой',      area:'70',   tech:false, anytime:false, active:false },
+  { number:'А-014/2023', name:'ООО «Спорт Лайн»',    outlet:'—',                        cat:'Рядовой',      area:'200',  tech:true,  anytime:false, active:false }
+];
+
+var SL = { new:'Новая', in_progress:'В работе', accepted:'Принята', done:'Выполнена', rejected:'Отклонена', auto_accepted:'Авто-принята', awaiting:'Ожидает' };
+var SB = { new:'badge-new', in_progress:'badge-in_progress', accepted:'badge-accepted', done:'badge-done', rejected:'badge-rejected', auto_accepted:'badge-auto_accepted', awaiting:'badge-awaiting' };
+
+function loadDemoData() {
+  // Requests table
+  var reqTbody = document.getElementById('req-tbody');
+  if (reqTbody) {
+    reqTbody.innerHTML = '';
+    DEMO_REQUESTS.forEach(function(r, i) {
+      var label = SL[r.status] || r.status;
+      var badge = SB[r.status] || 'badge-new';
+      var typeStr = r.type + (r.sub ? ': ' + r.sub : '');
+      var tr = document.createElement('tr');
+      tr.dataset.type   = r.type;
+      tr.dataset.status = label;
+      tr.dataset.date   = r.created.slice(6,10) + '-' + r.created.slice(3,5) + '-' + r.created.slice(0,2);
+      tr.innerHTML =
+        '<td>' + (i+1) + '</td>' +
+        '<td>' + r.created + '</td>' +
+        '<td>' + esc(r.tenant) + '</td>' +
+        '<td>' + esc(typeStr) + '</td>' +
+        '<td>' + esc(r.description) + '</td>' +
+        '<td>' + esc(r.specialist) + '</td>' +
+        '<td><span class="badge ' + badge + '">' + label + '</span></td>' +
+        '<td>' + r.date + '</td>';
+      reqTbody.appendChild(tr);
+    });
+  }
+  // Dashboard recent
+  var dashTbody = document.getElementById('dash-req-tbody');
+  if (dashTbody) {
+    dashTbody.innerHTML = '';
+    DEMO_REQUESTS.slice(0, 5).forEach(function(r, i) {
+      var label = SL[r.status] || r.status;
+      var badge = SB[r.status] || 'badge-new';
+      var typeStr = r.type + (r.sub ? ': ' + r.sub : '');
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + (i+1) + '</td>' +
+        '<td>' + r.created + '</td>' +
+        '<td>' + esc(r.tenant) + '</td>' +
+        '<td>' + esc(typeStr) + '</td>' +
+        '<td>' + esc(r.specialist) + '</td>' +
+        '<td><span class="badge ' + badge + '">' + label + '</span></td>';
+      dashTbody.appendChild(tr);
+    });
+  }
+  // Stats
+  var active   = DEMO_REQUESTS.filter(function(r){ return ['new','in_progress','accepted','auto_accepted','awaiting'].indexOf(r.status) >= 0; }).length;
+  var done     = DEMO_REQUESTS.filter(function(r){ return r.status === 'done'; }).length;
+  var newToday = DEMO_REQUESTS.filter(function(r){ return r.status === 'new'; }).length;
+  var sa = document.getElementById('stat-active');    if (sa) sa.textContent = active;
+  var sd = document.getElementById('stat-done');      if (sd) sd.textContent = done;
+  var sn = document.getElementById('stat-new-today'); if (sn) sn.textContent = newToday;
+  // Contracts
+  var cTbody = document.getElementById('contracts-tbody');
+  if (cTbody) {
+    cTbody.innerHTML = '';
+    _contractsCache = [];
+    DEMO_CONTRACTS.forEach(function(c, i) {
+      _contractsCache.push({ id: i+1, number: c.number, tenant_name: c.name });
+      var tr = document.createElement('tr');
+      tr.dataset.id = i+1;
+      tr.dataset.phone = '';
+      tr.dataset.cat = c.cat;
+      tr.innerHTML =
+        '<td>' + esc(c.number) + '</td>' +
+        '<td>' + esc(c.name) + '</td>' +
+        '<td>' + esc(c.outlet) + '</td>' +
+        '<td>' + esc(c.cat) + '</td>' +
+        '<td>' + c.area + '</td>' +
+        '<td>' + (c.tech ? '&#10003;' : '&#8212;') + '</td>' +
+        '<td>' + (c.anytime ? '&#10003;' : '&#8212;') + '</td>' +
+        '<td><span class="badge ' + (c.active ? 'badge-accepted' : 'badge-cancelled') + '">' + (c.active ? 'Активен' : 'Неактивен') + '</span></td>' +
+        '<td><button class="btn btn-outline btn-sm" onclick="openEditForm(this)">Изменить</button></td>';
+      cTbody.appendChild(tr);
+    });
+    var sc = document.getElementById('stat-contracts'); if (sc) sc.textContent = DEMO_CONTRACTS.length;
+  }
+  // Сообщения
+  var msgTbody = document.getElementById('msg-tbody');
+  if (msgTbody) {
+    var msgs = [
+      { id:1, date:'26.05.2026 08:12', tenant:'А-005/2025', text:'Добрый день, когда будет готов пропуск для нашего сотрудника?', handled:false },
+      { id:2, date:'25.05.2026 17:44', tenant:'А-003/2025', text:'Подскажите, заявка на кондиционер сегодня будет рассмотрена?', handled:false },
+      { id:3, date:'25.05.2026 11:20', tenant:'А-008/2025', text:'Хотим перенести ввоз с 26-го на 27-е, это возможно?', handled:true  },
+      { id:4, date:'24.05.2026 15:03', tenant:'А-002/2024', text:'Спасибо за оперативный ремонт трубы!', handled:true  },
+      { id:5, date:'23.05.2026 09:55', tenant:'А-011/2025', text:'Когда можно подать заявку на технические работы на следующей неделе?', handled:false },
+    ];
+    msgTbody.innerHTML = '';
+    msgs.forEach(function(m, i) {
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + (i+1) + '</td>' +
+        '<td>' + m.date + '</td>' +
+        '<td>' + m.tenant + '</td>' +
+        '<td>' + m.text + '</td>' +
+        '<td><span class="badge ' + (m.handled ? 'badge-done' : 'badge-new') + '">' + (m.handled ? 'Обработано' : 'Новое') + '</span></td>' +
+        '<td>' + (!m.handled ? '<button class="btn btn-sm" onclick="this.closest(\'tr\').querySelector(\'.badge\').className=\'badge badge-done\';this.closest(\'tr\').querySelector(\'.badge\').textContent=\'Обработано\';this.outerHTML=\'<button class=\\\"btn btn-sm btn-outline\\\" disabled>—</button>\'">Обработано</button>' : '<button class="btn btn-sm btn-outline" disabled>—</button>') + '</td>';
+      msgTbody.appendChild(tr);
+    });
+  }
+
+  var ds = document.getElementById('demo-status');
+  if (ds) { ds.style.display = 'block'; ds.textContent = 'Демо-данные загружены (' + DEMO_REQUESTS.length + ' заявок, ' + DEMO_CONTRACTS.length + ' договоров)'; }
+}
+
+
+function deleteRequest(btn) {
+  var id   = parseInt(btn.dataset.id);
+  var type = btn.dataset.type || '';
+  if (!confirm('Удалить заявку #' + id + '?')) return;
+  var url;
+  if (type === 'ВВ')      url = API_BASE + '/api/requests/import-export/' + id;
+  else if (type === 'Пропуск') url = API_BASE + '/api/requests/pass/' + id;
+  else                    url = API_BASE + '/api/requests/work/' + id;
+  fetch(url, { method: 'DELETE', headers: authHeaders() })
+  .then(function(r) {
+    if (r.status === 401) { doLogout(); return; }
+    if (r.status === 204 || r.ok) {
+      btn.closest('tr').remove();
+    } else {
+      r.json().then(function(e){ alert(e.detail || 'Ошибка удаления'); }).catch(function(){ alert('Ошибка удаления'); });
+    }
+  })
+  .catch(function() { alert('Нет соединения с сервером'); });
+}
+
+function clearDemoData() {
+  document.getElementById('req-tbody').innerHTML = '<tr><td colspan="9" class="empty-state">Данные загружаются из системы при подключении к API</td></tr>';
+  document.getElementById('dash-req-tbody').innerHTML = '<tr><td colspan="6" class="empty-state">Данные загружаются из системы при подключении к API</td></tr>';
+  document.getElementById('contracts-tbody').innerHTML = '<tr><td colspan="9" class="empty-state">Загрузка договоров...</td></tr>';
+  var sa=document.getElementById('stat-active');    if(sa) sa.textContent='0';
+  var sd=document.getElementById('stat-done');      if(sd) sd.textContent='0';
+  var sc=document.getElementById('stat-contracts'); if(sc) sc.textContent='0';
+  var sn=document.getElementById('stat-new-today'); if(sn) sn.textContent='0';
+  _contractsCache=[];
+  var ds=document.getElementById('demo-status'); if(ds) ds.style.display='none';
+}
+
+function submitContract() {
+  var number=document.getElementById('cf-number').value.trim();
+  var tenant=document.getElementById('cf-tenant').value.trim();
+  var outlet=document.getElementById('cf-outlet').value.trim()||null;
+  var phone=document.getElementById('cf-phone').value.trim()||null;
+  var area=document.getElementById('cf-area').value.trim();
+  var cat=document.getElementById('cf-category').value;
+  var tech=document.getElementById('cf-tech').checked;
+  var anytime=document.getElementById('cf-anytime').checked;
+  var errEl=document.getElementById('cf-error');
+  if(!number||!tenant){errEl.textContent='Zapolnite obyazatelnye polya';errEl.style.display='block';return;}
+  errEl.style.display='none';
+  var payload={tenant_name:tenant,outlet:outlet,phone:phone,outlet_category:cat,area_sqm:area?parseInt(area):null,tech_service_included:tech,can_load_anytime:anytime};
+  var url,method;
+  if(_editId){url=API_BASE+'/api/contracts/'+_editId;method='PATCH';}
+  else{payload.number=number;url=API_BASE+'/api/contracts';method='POST';}
+  fetch(url,{method:method,headers:authHeaders(),body:JSON.stringify(payload)})
+  .then(function(r){if(r.status===401){doLogout();return null;}if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||'Oshibka');});return r.json();})
+  .then(function(c){if(!c)return;closeContractForm();loadContracts();})
+  .catch(function(err){errEl.textContent=err.message;errEl.style.display='block';});
+}
+
+function filterContracts() {
+  var q=document.getElementById('contract-search').value.trim().toLowerCase();
+  var cat=document.getElementById('contract-filter-cat').value;
+  document.querySelectorAll('#contracts-tbody tr').forEach(function(tr){
+    var num=(tr.cells[0]?tr.cells[0].textContent:'').toLowerCase();
+    var ten=(tr.cells[1]?tr.cells[1].textContent:'').toLowerCase();
+    var trCat=(tr.cells[3]?tr.cells[3].textContent:'');
+    tr.style.display=(!q||num.includes(q)||ten.includes(q))&&(!cat||trCat===cat)?'':'none';
+  });
+}
+
+
+function loadMessages() {
+  var tbody = document.getElementById('msg-tbody');
+  if (!tbody) return;
+  fetch(API_BASE + '/api/messages', { headers: authHeaders() })
+    .then(function(r) {
+      if (r.status === 401) { doLogout(); return null; }
+      return r.json();
+    })
+    .then(function(data) {
+      if (!data) return;
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Сообщений нет</td></tr>';
+        return;
+      }
+      tbody.innerHTML = '';
+      data.forEach(function(m, i) {
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td>' + (i+1) + '</td>' +
+          '<td>' + fmtDate(m.created_at) + '</td>' +
+          '<td>' + esc(String(m.tenant_id)) + '</td>' +
+          '<td>' + esc(m.text) + '</td>' +
+          '<td><span class="badge ' + (m.is_handled ? 'badge-done' : 'badge-new') + '">' +
+            (m.is_handled ? 'Обработано' : 'Новое') + '</span></td>' +
+          '<td>' + (!m.is_handled
+            ? '<button class="btn btn-sm" onclick="markHandled(' + m.id + ', this)">Обработано</button>'
+            : '<button class="btn btn-sm btn-outline" disabled>—</button>') + '</td>';
+        tbody.appendChild(tr);
+      });
+    })
+    .catch(function() {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Ошибка загрузки</td></tr>';
+    });
+}
+
+function markHandled(id, btn) {
+  fetch(API_BASE + '/api/messages/' + id + '/handled', { method: 'POST', headers: authHeaders() })
+    .then(function(r) { if (r.ok) { btn.closest('tr').querySelector('.badge').className = 'badge badge-done'; btn.closest('tr').querySelector('.badge').textContent = 'Обработано'; btn.outerHTML = '<button class="btn btn-sm btn-outline" disabled>—</button>'; } });
+}
+
+
+// NAVIGATION
+document.querySelectorAll('nav a').forEach(function(link){
+  link.addEventListener('click',function(e){
+    e.preventDefault();
+    var page=link.dataset.page;
+    if (!page) return;
+    document.querySelectorAll('nav a').forEach(function(a){a.classList.remove('active');});
+    document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
+    link.classList.add('active');
+    document.getElementById('page-'+page).classList.add('active');
+    if (page === 'messages') loadMessages();
+  });
+});
+
+function setMode(mode){
+  var label=document.getElementById('mode-label');
+  label.innerHTML='Текущий режим: <b>'+(mode==='paused'?'На паузе':'Нормальный')+'</b>';
+}
+
+function filterRequests(){
+  var type=document.getElementById('req-filter-type').value;
+  var status=document.getElementById('req-filter-status').value;
+  document.querySelectorAll('#req-tbody tr').forEach(function(tr){
+    if(tr.cells.length<6)return;
+    var ok=(!type||tr.dataset.type===type)&&(!status||tr.dataset.status.includes(status));
+    tr.style.display=ok?'':'none';
+  });
+}
+function resetReqFilter(){
+  document.getElementById('req-filter-type').value='';
+  document.getElementById('req-filter-status').value='';
+  document.querySelectorAll('#req-tbody tr').forEach(function(tr){tr.style.display='';});
+}
+</script>
+
+
+</body>
+</html>

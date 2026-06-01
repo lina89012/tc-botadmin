@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>АРМ Аренда</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+
+<!-- ====== СТАРТОВЫЙ ЭКРАН (показывается во время авторизации) ====== -->
+<div id="boot-view" class="min-h-screen flex items-center justify-center">
+  <div class="text-center">
+    <div class="w-12 h-12 mx-auto mb-4 rounded-full border-4 border-blue-500 border-t-transparent animate-spin"></div>
+    <p id="boot-status" class="text-gray-600">Запуск приложения…</p>
+    <p id="boot-error" class="text-red-600 mt-3 hidden max-w-md mx-auto"></p>
+  </div>
+</div>
+
+<!-- ====== APP ====== -->
+<div id="app-view" class="hidden">
+  <header class="bg-slate-900 text-white">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between flex-wrap gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center font-bold">А</div>
+        <div class="text-lg font-semibold">АРМ Аренда</div>
+      </div>
+      <nav class="flex items-center gap-1 text-sm">
+        <button data-tab="dashboard" class="nav-btn px-3 py-2 rounded-md hover:bg-slate-700">Дашборд</button>
+        <button data-tab="contracts" class="nav-btn px-3 py-2 rounded-md hover:bg-slate-700">Договоры</button>
+        <button data-tab="requests"  class="nav-btn px-3 py-2 rounded-md hover:bg-slate-700">Заявки</button>
+        <button data-tab="messages"  class="nav-btn px-3 py-2 rounded-md hover:bg-slate-700">Прямая связь</button>
+      </nav>
+      <div class="flex items-center gap-3 text-sm">
+        <span id="user-info" class="text-gray-300">…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+    <!-- DASHBOARD -->
+    <section data-section="dashboard">
+      <h1 class="text-3xl font-bold mb-6">Дашборд</h1>
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+        <div class="rounded-2xl p-5 text-white bg-blue-500 shadow"><div class="text-sm opacity-90">Всего</div><div id="st-total" class="text-4xl font-bold mt-2">—</div></div>
+        <div class="rounded-2xl p-5 text-white bg-cyan-500 shadow"><div class="text-sm opacity-90">Новые</div><div id="st-new" class="text-4xl font-bold mt-2">—</div></div>
+        <div class="rounded-2xl p-5 text-white bg-yellow-500 shadow"><div class="text-sm opacity-90">В работе</div><div id="st-progress" class="text-4xl font-bold mt-2">—</div></div>
+        <div class="rounded-2xl p-5 text-white bg-emerald-600 shadow"><div class="text-sm opacity-90">Выполнено</div><div id="st-done" class="text-4xl font-bold mt-2">—</div></div>
+        <div class="rounded-2xl p-5 text-white bg-gray-500 shadow"><div class="text-sm opacity-90">Отклонено</div><div id="st-rejected" class="text-4xl font-bold mt-2">—</div></div>
+        <div class="rounded-2xl p-5 text-white bg-rose-500 shadow"><div class="text-sm opacity-90">Прямая связь</div><div id="st-msg" class="text-4xl font-bold mt-2">—</div></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl shadow p-5">
+          <h2 class="text-lg font-semibold mb-4 flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-500"></span>Запросы прямой связи</h2>
+          <div id="recent-messages" class="space-y-3 text-sm"><div class="text-gray-400">Загрузка…</div></div>
+        </div>
+        <div class="bg-white rounded-2xl shadow p-5">
+          <h2 class="text-lg font-semibold mb-4">Последние заявки</h2>
+          <div id="recent-requests" class="space-y-3 text-sm"><div class="text-gray-400">Загрузка…</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTRACTS -->
+    <section data-section="contracts" class="hidden">
+      <div class="flex items-center justify-between mb-6">
+        <h1 class="text-3xl font-bold">Договоры аренды</h1>
+        <button id="contract-add-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg">+ Создать договор</button>
+      </div>
+      <div id="contract-form" class="hidden bg-white rounded-2xl shadow p-5 mb-6 border-2 border-blue-200">
+        <h2 id="contract-form-title" class="text-lg font-semibold mb-4">Новый договор</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div><label class="block text-sm text-gray-600 mb-1">Номер договора *</label><input id="c-number" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-sm text-gray-600 mb-1">Арендатор *</label><input id="c-tenant" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-sm text-gray-600 mb-1">Торговая точка</label><input id="c-outlet" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-sm text-gray-600 mb-1">Телефон</label><input id="c-phone" class="w-full border rounded-lg px-3 py-2" /></div>
+        </div>
+        <p id="c-err" class="text-red-600 text-sm mt-3 hidden"></p>
+        <div class="flex gap-2 mt-4">
+          <button id="contract-save-btn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">Сохранить</button>
+          <button id="contract-cancel-btn" class="bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded-lg">Отмена</button>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl shadow overflow-hidden overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+            <tr><th class="px-4 py-3 text-left">ID</th><th class="px-4 py-3 text-left">№</th><th class="px-4 py-3 text-left">Арендатор</th><th class="px-4 py-3 text-left">ТТ</th><th class="px-4 py-3 text-left">Телефон</th><th class="px-4 py-3 text-left">Статус</th><th class="px-4 py-3 text-right">Действия</th></tr>
+          </thead>
+          <tbody id="contracts-tbody"><tr><td class="px-4 py-4 text-gray-400" colspan="7">Загрузка…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- REQUESTS -->
+    <section data-section="requests" class="hidden">
+      <h1 class="text-3xl font-bold mb-6">Заявки от арендаторов</h1>
+      <div class="flex gap-2 mb-4 flex-wrap">
+        <button data-rfilter="all"   class="rfilter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-white text-sm">Все</button>
+        <button data-rfilter="impex" class="rfilter-btn px-3 py-1.5 rounded-lg bg-white text-sm border">Ввоз/Вывоз</button>
+        <button data-rfilter="work"  class="rfilter-btn px-3 py-1.5 rounded-lg bg-white text-sm border">Работы</button>
+        <button data-rfilter="pass"  class="rfilter-btn px-3 py-1.5 rounded-lg bg-white text-sm border">Пропуска</button>
+      </div>
+      <div id="requests-list" class="space-y-3"></div>
+    </section>
+
+    <!-- MESSAGES -->
+    <section data-section="messages" class="hidden">
+      <h1 class="text-3xl font-bold mb-6">Сообщения от арендаторов</h1>
+      <div id="messages-list" class="space-y-3"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+//=========================================================
+// КОНФИГ: URL вашего backend API. Должен быть HTTPS в продакшене!
+// Для разработки через ngrok: "https://abcdef.ngrok-free.app"
+// Для продакшена: "https://api.your-domain.ru"
+//=========================================================
+const API_BASE = (() => {
+  // если вы хостите Mini App и API на одном домене — пустая строка
+  if (window.__API_BASE__) return window.__API_BASE__;
+  // дефолт для dev — тот же ngrok-домен:
+  return window.location.origin;
+})();
+
+const TOKEN_KEY = "rental_bot_token";
+
+//=========================================================
+// УТИЛИТЫ
+//=========================================================
+const $  = (sel) => document.querySelector(sel);
+const $$ = (sel) => document.querySelectorAll(sel);
+const getToken = () => localStorage.getItem(TOKEN_KEY);
+const setToken = (t) => localStorage.setItem(TOKEN_KEY, t);
+const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+
+async function api(path, opts = {}) {
+  const headers = { ...(opts.headers || {}) };
+  if (opts.body && typeof opts.body === "string") headers["Content-Type"] = "application/json";
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(API_BASE + path, { ...opts, headers });
+  if (res.status === 401) { clearToken(); throw new Error("Сессия истекла, перезайдите"); }
+  if (!res.ok) {
+    const t = await res.text();
+    throw new Error(`${res.status}: ${t}`);
+  }
+  return res.json();
+}
+
+function statusBadge(s) {
+  const map = {
+    new:["new","bg-blue-100 text-blue-700"],
+    in_progress:["in_progress","bg-yellow-100 text-yellow-700"],
+    done:["done","bg-emerald-100 text-emerald-700"],
+    rejected:["rejected","bg-rose-100 text-rose-700"],
+  };
+  const [label, cls] = map[s] || [s, "bg-gray-100 text-gray-700"];
+  return `<span class="text-xs px-2 py-0.5 rounded ${cls}">${label}</span>`;
+}
+
+function fmtDate(iso) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"2-digit", hour:"2-digit", minute:"2-digit" });
+}
+
+function escape(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+//=========================================================
+// АВТОРИЗАЦИЯ через VK Bridge
+//=========================================================
+async function bootstrap() {
+  // 1) Инициализация VK Bridge
+  try {
+    await vkBridge.send("VKWebAppInit");
+  } catch (e) {
+    console.warn("VKWebAppInit failed (вы открыли вне VK?)", e);
+  }
+
+  // 2) Получаем launch-параметры из URL и отправляем на бэкенд для проверки
+  const qs = window.location.search.slice(1); // убираем '?'
+  if (!qs) {
+    showBootError(
+      "Не найдены параметры запуска VK. " +
+      "Это приложение должно быть открыто внутри VK Mini Apps. " +
+      "Если вы тестируете локально — добавьте к URL launch-параметры " +
+      "от VK (vk_user_id=...&sign=...)."
+    );
+    return;
+  }
+
+  $("#boot-status").textContent = "Проверяем авторизацию…";
+
+  try {
+    const resp = await fetch(API_BASE + "/api/auth/vk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query_string: qs }),
+    });
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(`${resp.status}: ${errText}`);
+    }
+    const data = await resp.json();
+    setToken(data.access_token);
+
+    // получим имя пользователя через VK Bridge (для красоты)
+    let displayName = `VK ID ${data.vk_user_id}`;
+    try {
+      const userInfo = await vkBridge.send("VKWebAppGetUserInfo");
+      if (userInfo?.first_name) displayName = `${userInfo.first_name} ${userInfo.last_name || ""}`.trim();
+    } catch (_) { /* offline / not in VK */ }
+    $("#user-info").textContent = displayName;
+
+    showApp();
+  } catch (e) {
+    showBootError("Ошибка авторизации: " + e.message);
+  }
+}
+
+function showBootError(msg) {
+  $("#boot-status").textContent = "Не удалось запустить приложение";
+  $("#boot-error").textContent = msg;
+  $("#boot-error").classList.remove("hidden");
+}
+
+//=========================================================
+// НАВИГАЦИЯ
+//=========================================================
+function switchTab(name) {
+  $$("[data-section]").forEach(el => el.classList.toggle("hidden", el.dataset.section !== name));
+  $$(".nav-btn").forEach(el => el.classList.toggle("bg-blue-600", el.dataset.tab === name));
+  if (name === "dashboard") loadDashboard();
+  if (name === "contracts") loadContracts();
+  if (name === "requests")  loadRequests();
+  if (name === "messages")  loadMessages();
+}
+$$(".nav-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+//=========================================================
+// ДАШБОРД
+//=========================================================
+async function loadDashboard() {
+  try {
+    const [impex, work, pass, msgs] = await Promise.all([
+      api("/api/requests/import-export"), api("/api/requests/work"),
+      api("/api/requests/pass"), api("/api/messages"),
+    ]);
+    const all = [
+      ...impex.map(r => ({ ...r, _kind: "impex" })),
+      ...work .map(r => ({ ...r, _kind: "work"  })),
+      ...pass .map(r => ({ ...r, _kind: "pass"  })),
+    ];
+    $("#st-total").textContent    = all.length;
+    $("#st-new").textContent      = all.filter(r => r.status === "new").length;
+    $("#st-progress").textContent = all.filter(r => r.status === "in_progress").length;
+    $("#st-done").textContent     = all.filter(r => r.status === "done").length;
+    $("#st-rejected").textContent = all.filter(r => r.status === "rejected").length;
+    $("#st-msg").textContent      = msgs.filter(m => !m.is_handled).length;
+
+    const lastMsgs = msgs.slice(0, 5);
+    $("#recent-messages").innerHTML = lastMsgs.length ? lastMsgs.map(m => `
+      <div class="border rounded-lg p-3">
+        <div class="flex justify-between items-start">
+          <div><div class="font-medium">#${m.id} · tenant_id=${m.tenant_id}</div><div class="text-gray-600 text-xs">${fmtDate(m.created_at)}</div></div>
+          <span class="text-xs px-2 py-0.5 rounded ${m.is_handled?'bg-emerald-100 text-emerald-700':'bg-rose-100 text-rose-700'}">${m.is_handled?'обработано':'новое'}</span>
+        </div>
+        <div class="text-sm text-gray-700 mt-1">${escape(m.text)}</div>
+      </div>`).join("") : '<div class="text-gray-400">Пока нет сообщений</div>';
+
+    const lastReq = all.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 5);
+    $("#recent-requests").innerHTML = lastReq.length ? lastReq.map(r => {
+      const title = r._kind==="impex" ? `${r.direction==="inbound"?"Ввоз":"Вывоз"}: ${escape(r.car_info)}`
+                  : r._kind==="work"  ? `Работы: ${escape((r.description||"").slice(0, 50))}`
+                                       : `Пропуск: ${escape(r.employee_full_name)}`;
+      return `<div class="border rounded-lg p-3">
+        <div class="flex justify-between items-start">
+          <div><div class="font-medium">#${r.id} · ${title}</div><div class="text-gray-600 text-xs">${fmtDate(r.created_at)}</div></div>
+          ${statusBadge(r.status)}
+        </div></div>`;
+    }).join("") : '<div class="text-gray-400">Пока нет заявок</div>';
+  } catch (e) { console.error(e); }
+}
+
+//=========================================================
+// ДОГОВОРЫ
+//=========================================================
+let editingContractId = null;
+
+async function loadContracts() {
+  try {
+    const rows = await api("/api/contracts");
+    const tbody = $("#contracts-tbody");
+    if (!rows.length) { tbody.innerHTML = '<tr><td class="px-4 py-4 text-gray-400" colspan="7">Договоров нет.</td></tr>'; return; }
+    tbody.innerHTML = rows.map(r => `
+      <tr class="border-t ${r.is_active ? "" : "opacity-50"}">
+        <td class="px-4 py-3">${r.id}</td>
+        <td class="px-4 py-3 font-mono">${escape(r.number)}</td>
+        <td class="px-4 py-3">${escape(r.tenant_name)}</td>
+        <td class="px-4 py-3">${escape(r.outlet || "—")}</td>
+        <td class="px-4 py-3">${escape(r.phone || "—")}</td>
+        <td class="px-4 py-3">${r.is_active?'<span class="text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">активен</span>':'<span class="text-xs px-2 py-0.5 rounded bg-gray-200 text-gray-600">деактивирован</span>'}</td>
+        <td class="px-4 py-3 text-right whitespace-nowrap">
+          <button class="text-blue-600 hover:underline mr-3" onclick='startEditContract(${JSON.stringify(r)})'>Изменить</button>
+          <button class="text-gray-700 hover:underline" onclick="toggleContractActive(${r.id}, ${!r.is_active})">${r.is_active?"Деактивировать":"Активировать"}</button>
+        </td>
+      </tr>`).join("");
+  } catch (e) {
+    $("#contracts-tbody").innerHTML = `<tr><td class="px-4 py-4 text-red-600" colspan="7">Ошибка: ${escape(e.message)}</td></tr>`;
+  }
+}
+
+function showContractForm(creating) { $("#contract-form").classList.remove("hidden"); $("#contract-add-btn").classList.add("hidden"); $("#contract-form-title").textContent = creating?"Новый договор":`Редактирование договора №${editingContractId}`; $("#c-err").classList.add("hidden"); }
+function hideContractForm() { $("#contract-form").classList.add("hidden"); $("#contract-add-btn").classList.remove("hidden"); editingContractId = null; ["#c-number","#c-tenant","#c-outlet","#c-phone"].forEach(s => $(s).value = ""); }
+
+$("#contract-add-btn").addEventListener("click", () => { editingContractId = null; ["#c-number","#c-tenant","#c-outlet","#c-phone"].forEach(s => $(s).value = ""); showContractForm(true); });
+$("#contract-cancel-btn").addEventListener("click", hideContractForm);
+
+window.startEditContract = (r) => { editingContractId = r.id; $("#c-number").value = r.number||""; $("#c-tenant").value = r.tenant_name||""; $("#c-outlet").value = r.outlet||""; $("#c-phone").value = r.phone||""; showContractForm(false); };
+window.toggleContractActive = async (id, active) => { try { await api(`/api/contracts/${id}`, {method:"PATCH", body:JSON.stringify({is_active:active})}); await loadContracts(); await loadDashboard(); } catch (e) { alert("Ошибка: "+e.message); } };
+
+$("#contract-save-btn").addEventListener("click", async () => {
+  const body = {
+    number: $("#c-number").value.trim(), tenant_name: $("#c-tenant").value.trim(),
+    outlet: $("#c-outlet").value.trim()||null, phone: $("#c-phone").value.trim()||null,
+  };
+  if (!body.number || !body.tenant_name) { $("#c-err").textContent = "Заполните номер договора и арендатора"; $("#c-err").classList.remove("hidden"); return; }
+  try {
+    if (editingContractId === null) await api("/api/contracts", {method:"POST", body:JSON.stringify(body)});
+    else await api(`/api/contracts/${editingContractId}`, {method:"PATCH", body:JSON.stringify(body)});
+    hideContractForm(); await loadContracts(); await loadDashboard();
+  } catch (e) { $("#c-err").textContent = e.message; $("#c-err").classList.remove("hidden"); }
+});
+
+//=========================================================
+// ЗАЯВКИ (со сменой статуса)
+//=========================================================
+let allRequests = [];
+let currentRFilter = "all";
+
+const KIND_API = { impex: "import-export", work: "work", pass: "pass" };
+
+async function loadRequests() {
+  try {
+    const [impex, work, pass] = await Promise.all([api("/api/requests/import-export"), api("/api/requests/work"), api("/api/requests/pass")]);
+    allRequests = [
+      ...impex.map(r => ({ ...r, _kind: "impex" })),
+      ...work .map(r => ({ ...r, _kind: "work"  })),
+      ...pass .map(r => ({ ...r, _kind: "pass"  })),
+    ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    renderRequests();
+  } catch (e) {
+    $("#requests-list").innerHTML = `<div class="text-red-600">Ошибка: ${escape(e.message)}</div>`;
+  }
+}
+
+function renderRequests() {
+  const list = currentRFilter==="all" ? allRequests : allRequests.filter(r => r._kind === currentRFilter);
+  if (!list.length) { $("#requests-list").innerHTML = '<div class="text-gray-400">Заявок нет</div>'; return; }
+  $("#requests-list").innerHTML = list.map(r => {
+    let details = "";
+    if (r._kind === "impex") {
+      details = `<div><b>Направление:</b> ${r.direction==="inbound"?"Ввоз":"Вывоз"}</div><div><b>Авто:</b> ${escape(r.car_info)}</div><div><b>Дата:</b> ${fmtDate(r.planned_date)}</div><div><b>Ответственный:</b> ${escape(r.responsible_name)} ${r.responsible_phone?"("+escape(r.responsible_phone)+")":""}</div><div><b>Груз:</b> ${escape(r.cargo)}</div>`;
+    } else if (r._kind === "work") {
+      const workRu = {ac:"Кондиционер",electric:"Электрик",plumbing:"Сантехник",other:"Другое"}[r.work_type] || r.work_type;
+      details = `<div><b>Тип:</b> ${workRu}</div><div><b>Описание:</b> ${escape(r.description)}</div><div><b>Желаемая дата:</b> ${r.preferred_date?fmtDate(r.preferred_date):"—"}</div>`;
+    } else if (r._kind === "pass") {
+      details = `<div><b>Заявитель:</b> ${escape(r.applicant_name)}</div><div><b>ТТ:</b> ${escape(r.outlet||"—")}</div><div><b>Сотрудник:</b> ${escape(r.employee_full_name)}, тел. ${escape(r.employee_phone)}</div><details class="mt-2"><summary class="cursor-pointer text-blue-600 text-sm">Показать текст заявления</summary><pre class="bg-gray-50 p-3 mt-2 text-xs whitespace-pre-wrap">${escape(r.rendered_text||"")}</pre></details>`;
+    }
+    const statusButtons = `
+      <div class="flex gap-2 mt-3 flex-wrap">
+        ${r.status !== "in_progress" ? `<button onclick="changeStatus('${r._kind}', ${r.id}, 'in_progress')" class="text-xs px-3 py-1 rounded bg-yellow-500 text-white hover:bg-yellow-600">Принять в работу</button>` : ""}
+        ${r.status !== "done"        ? `<button onclick="changeStatus('${r._kind}', ${r.id}, 'done')" class="text-xs px-3 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700">Выполнено</button>` : ""}
+        ${r.status !== "rejected"    ? `<button onclick="changeStatus('${r._kind}', ${r.id}, 'rejected')" class="text-xs px-3 py-1 rounded bg-rose-500 text-white hover:bg-rose-600">Отклонить</button>` : ""}
+      </div>`;
+    return `<div class="bg-white rounded-2xl shadow p-4">
+      <div class="flex justify-between items-start mb-2">
+        <div class="font-semibold text-lg">#${r.id} <span class="text-gray-400 text-sm">${fmtDate(r.created_at)}</span></div>
+        ${statusBadge(r.status)}
+      </div>
+      <div class="text-sm space-y-1">${details}</div>
+      ${statusButtons}
+    </div>`;
+  }).join("");
+}
+
+window.changeStatus = async (kind, id, status) => {
+  const path = KIND_API[kind];
+  if (!path) return;
+  try {
+    await api(`/api/requests/${path}/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+    await loadRequests(); await loadDashboard();
+  } catch (e) { alert("Ошибка: " + e.message); }
+};
+
+$$(".rfilter-btn").forEach(b => b.addEventListener("click", () => {
+  currentRFilter = b.dataset.rfilter;
+  $$(".rfilter-btn").forEach(x => {
+    x.classList.toggle("bg-slate-900", x.dataset.rfilter === currentRFilter);
+    x.classList.toggle("text-white", x.dataset.rfilter === currentRFilter);
+    x.classList.toggle("bg-white", x.dataset.rfilter !== currentRFilter);
+    x.classList.toggle("border", x.dataset.rfilter !== currentRFilter);
+  });
+  renderRequests();
+}));
+
+//=========================================================
+// СООБЩЕНИЯ
+//=========================================================
+async function loadMessages() {
+  try {
+    const rows = await api("/api/messages");
+    if (!rows.length) { $("#messages-list").innerHTML = '<div class="text-gray-400">Сообщений нет</div>'; return; }
+    $("#messages-list").innerHTML = rows.map(m => `
+      <div class="bg-white rounded-2xl shadow p-4 ${m.is_handled?'opacity-70':''}">
+        <div class="flex justify-between items-start">
+          <div><div class="font-semibold">#${m.id} · tenant_id=${m.tenant_id}</div><div class="text-gray-500 text-xs">${fmtDate(m.created_at)}</div></div>
+          ${m.is_handled?'<span class="text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">обработано</span>':`<button class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-1.5 rounded" onclick="markHandled(${m.id})">Пометить обработанным</button>`}
+        </div>
+        <pre class="mt-3 text-sm whitespace-pre-wrap">${escape(m.text)}</pre>
+      </div>`).join("");
+  } catch (e) {
+    $("#messages-list").innerHTML = `<div class="text-red-600">Ошибка: ${escape(e.message)}</div>`;
+  }
+}
+
+window.markHandled = async (id) => {
+  try { await api(`/api/messages/${id}/handled`, {method:"POST"}); await loadMessages(); await loadDashboard(); }
+  catch (e) { alert("Ошибка: "+e.message); }
+};
+
+//=========================================================
+// ИНИЦИАЛИЗАЦИЯ
+//=========================================================
+function showApp() {
+  $("#boot-view").classList.add("hidden");
+  $("#app-view").classList.remove("hidden");
+  switchTab("dashboard");
+  setInterval(() => {
+    const visibleTab = Array.from($$("[data-section]")).find(s => !s.classList.contains("hidden"));
+    if (visibleTab?.dataset.section === "dashboard") loadDashboard();
+  }, 30000);
+}
+
+// Если в localStorage уже есть валидный токен — пропустим VK-bridge auth.
+// Это удобно для разработки и для случая когда юзер вернулся в Mini App.
+async function tryUseSavedToken() {
+  if (!getToken()) return false;
+  try {
+    await api("/api/contracts"); // smoke check
+    return true;
+  } catch (_) {
+    clearToken();
+    return false;
+  }
+}
+
+(async () => {
+  if (await tryUseSavedToken()) {
+    showApp();
+  } else {
+    await bootstrap();
+  }
+})();
+</script>
+
+</body>
+</html>
